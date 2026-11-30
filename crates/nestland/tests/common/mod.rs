@@ -51,6 +51,13 @@ pub struct Outer {
     pub frames: Vec<Frame>,
     pub lifecycle: Vec<LifecycleEvent>,
     held: Option<BufferId>,
+    watch: Option<Watch>,
+}
+
+pub struct Watch {
+    point: (u32, u32),
+    readback: Readback,
+    pub samples: Vec<Option<Rgb>>,
 }
 
 impl Outer {
@@ -76,6 +83,7 @@ impl Outer {
             frames: Vec::new(),
             lifecycle: Vec::new(),
             held: None,
+            watch: None,
         };
         outer.pump_until("the outer session to run", START_TIMEOUT, |outer: &mut Outer| {
             outer.lifecycle.contains(&LifecycleEvent::Running)
@@ -91,6 +99,14 @@ impl Outer {
             }
             Event::Frame(frame) => {
                 let id: BufferId = frame.buffer;
+                if let (Some(watch), Some(description)) = (self.watch.as_mut(), self.buffers.get(&id)) {
+                    let sample: Option<Rgb> = watch
+                        .readback
+                        .read(description)
+                        .ok()
+                        .and_then(|image: Image| image.pixel(watch.point.0, watch.point.1));
+                    watch.samples.push(sample);
+                }
                 self.frames.push(frame);
                 if let Some(previous) = self.held.replace(id).filter(|previous: &BufferId| *previous != id) {
                     let _ = self.session.release(previous);
@@ -163,6 +179,20 @@ impl Outer {
             .expect("readback")
             .read(description)
             .expect("read latest frame")
+    }
+
+    pub fn watch(&mut self, point: (u32, u32)) {
+        self.watch = Some(Watch {
+            point,
+            readback: Readback::new(&render_node()).expect("readback"),
+            samples: Vec::new(),
+        });
+    }
+
+    pub fn samples(&self) -> Vec<Option<Rgb>> {
+        self.watch
+            .as_ref()
+            .map_or_else(Vec::new, |watch: &Watch| watch.samples.clone())
     }
 
     pub fn wait_for_log(&mut self, needle: &str, timeout: Duration) {

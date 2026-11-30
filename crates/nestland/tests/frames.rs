@@ -46,3 +46,10 @@ fn a_y_tiled_nest_shows_its_background() {
     let (nest, _, log) = nest_and_toolbar("y-tiled");
     assert_eq!(nest, Some(NEST), "app log:\n{log}");
 }
+
+#[test]
+#[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
+fn a_ccs_nest_shows_its_background() {
+    let (nest, _, log) = nest_and_toolbar("y-tiled-ccs");
+    assert_eq!(nest, Some(NEST), "app log:\n{log}");
+}
