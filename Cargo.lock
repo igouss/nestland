@@ -3560,8 +3560,12 @@ dependencies = [
 name = "nestland"
 version = "0.1.0"
 dependencies = [
+ "ash",
+ "futures",
  "gpui-ce",
  "gpui_ce_platform",
+ "gpui_ce_wgpu",
+ "libc",
  "nestland-host",
  "serde_json",
 ]

@@ -1,36 +1,39 @@
-use std::fs;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, IntoElement, ParentElement as _, Pixels, Render, Styled as _,
-    TitlebarOptions, Window, WindowBounds, WindowOptions, div, px, rgb, size,
+    App, AppContext as _, Bounds, Entity, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowHandle,
+    WindowOptions, px, size,
 };
+use gpui_wgpu::WgpuContextHandle;
+use nestland::app::{self, Nest};
+use nestland::cli::{self, Options, Parsed};
+use nestland::gpu;
+use nestland::settings::{self, Settings};
 use nestland_host::guard;
 use nestland_host::offer::DeviceId;
 
 const APP_ID: &str = "nestland";
-const CHROME: u32 = 0x2a_1f_3d;
-
-struct Nestland;
-
-impl Render for Nestland {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().bg(rgb(CHROME)).child("")
-    }
-}
-
-fn render_node() -> PathBuf {
-    std::env::var_os("NESTLAND_RENDER_NODE").map_or_else(|| PathBuf::from("/dev/dri/renderD128"), PathBuf::from)
-}
+const DEFAULT_NEST: (u32, u32) = (1280, 800);
 
 fn main() -> ExitCode {
-    let node: PathBuf = render_node();
-    let device: DeviceId = match fs::metadata(&node) {
-        Ok(metadata) => DeviceId(metadata.rdev()),
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let options: Options = match cli::parse(&args) {
+        Ok(Parsed::Run(options)) => options,
+        Ok(Parsed::Help) => {
+            println!("{}", cli::USAGE);
+            return ExitCode::SUCCESS;
+        }
         Err(error) => {
-            eprintln!("nestland: cannot stat {}: {error}", node.display());
+            eprintln!("nestland: {error}\n{}", cli::USAGE);
+            return ExitCode::from(2);
+        }
+    };
+    let render_node: PathBuf = settings::render_node();
+    let device: DeviceId = match settings::device_of(&render_node) {
+        Ok(device) => device,
+        Err(error) => {
+            eprintln!("nestland: {error}");
             return ExitCode::from(2);
         }
     };
@@ -38,25 +41,63 @@ fn main() -> ExitCode {
         eprintln!("nestland: {error}");
         return ExitCode::from(2);
     }
-    gpui_platform::application().run(|cx: &mut App| {
-        let bounds: Bounds<Pixels> = Bounds::centered(None, size(px(960.0), px(640.0)), cx);
-        let opened = cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some(APP_ID.into()),
-                    ..Default::default()
-                }),
-                app_id: Some(APP_ID.to_owned()),
-                ..Default::default()
-            },
-            |_window: &mut Window, cx: &mut App| cx.new(|_| Nestland),
-        );
-        if let Err(error) = opened {
-            eprintln!("nestland: cannot open a window: {error}");
-            cx.quit();
+    let settings: Settings = Settings {
+        options,
+        render_node,
+        device,
+    };
+    let mut pending: Option<Settings> = Some(settings);
+    gpui_platform::application().run(move |cx: &mut App| {
+        if let Some(settings) = pending.take() {
+            open(settings, cx);
         }
-        cx.on_window_closed(|cx: &mut App, _| cx.quit()).detach();
     });
     ExitCode::SUCCESS
+}
+
+fn open(settings: Settings, cx: &mut App) {
+    let (width, height) = settings.options.size.unwrap_or(DEFAULT_NEST);
+    #[allow(clippy::cast_precision_loss)]
+    let content: Size<Pixels> = size(px(width as f32), px(height as f32 + app::TOOLBAR_HEIGHT));
+    let bounds: Bounds<Pixels> = Bounds::centered(None, content, cx);
+    let mut pending: Option<Settings> = Some(settings);
+    let opened: gpui::Result<WindowHandle<Nest>> = cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some(APP_ID.into()),
+                ..Default::default()
+            }),
+            app_id: Some(APP_ID.to_owned()),
+            ..Default::default()
+        },
+        |window: &mut Window, cx: &mut App| {
+            let settings: Settings = pending.take().expect("the window is built once");
+            let gpu: Option<WgpuContextHandle> = WgpuContextHandle::from_window(window);
+            let checked: Result<WgpuContextHandle, String> = gpu
+                .ok_or_else(|| "GPUI did not create a wgpu context for the window".to_owned())
+                .and_then(|gpu: WgpuContextHandle| {
+                    gpu::check_adapter(gpu.adapter_info(), &settings.render_node).map(|()| gpu)
+                });
+            let gpu: WgpuContextHandle = match checked {
+                Ok(gpu) => gpu,
+                Err(error) => {
+                    eprintln!("nestland: {error}");
+                    std::process::exit(2);
+                }
+            };
+            let nest: Entity<Nest> = cx.new(|_| Nest::new(settings, gpu));
+            let closing: Entity<Nest> = nest.clone();
+            window.on_window_should_close(cx, move |_window: &mut Window, cx: &mut App| {
+                closing.update(cx, |nest: &mut Nest, cx| nest.close(cx));
+                true
+            });
+            nest
+        },
+    );
+    if let Err(error) = opened {
+        eprintln!("nestland: cannot open a window: {error}");
+        cx.quit();
+    }
+    cx.on_window_closed(|cx: &mut App, _| cx.quit()).detach();
 }

@@ -2,7 +2,9 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::{Read as _, Write as _};
 use std::os::unix::fs::MetadataExt as _;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
@@ -159,6 +161,10 @@ impl Outer {
             .expect("read latest frame")
     }
 
+    pub fn wait_for_log(&mut self, needle: &str, timeout: Duration) {
+        self.pump_until(needle, timeout, |outer: &mut Outer| outer.app_log().contains(needle));
+    }
+
     pub fn app_log(&self) -> String {
         fs::read_to_string(self.dir.join("app.log")).unwrap_or_default()
     }
@@ -166,6 +172,89 @@ impl Outer {
     pub fn path(&self, name: &str) -> PathBuf {
         self.dir.join(name)
     }
+}
+
+impl Outer {
+    pub fn active_pid(&self) -> Option<i64> {
+        self.session
+            .active_window()
+            .ok()
+            .flatten()
+            .map(|window: Window| window.pid)
+    }
+
+    pub fn dispatch(&self, request: &str) -> String {
+        let hypr: PathBuf = self.session.runtime_dir().join("hypr");
+        let instance: PathBuf = fs::read_dir(&hypr)
+            .expect("the outer nest's hypr directory")
+            .flatten()
+            .map(|entry: fs::DirEntry| entry.path())
+            .find(|path: &PathBuf| path.join(".socket.sock").exists())
+            .expect("the outer nest's IPC socket");
+        let mut stream: UnixStream = UnixStream::connect(instance.join(".socket.sock")).expect("connect");
+        stream
+            .write_all(format!("dispatch {request}").as_bytes())
+            .expect("send");
+        let mut reply: String = String::new();
+        let _ = stream.read_to_string(&mut reply);
+        reply
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proc {
+    pub pid: i32,
+    pub start_time: u64,
+    pub name: String,
+}
+
+fn read_proc(pid: i32) -> Option<(Proc, i32)> {
+    let stat: String = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let open: usize = stat.find('(')?;
+    let close: usize = stat.rfind(')')?;
+    let name: String = stat.get(open + 1..close)?.to_owned();
+    let rest: Vec<&str> = stat.get(close + 2..)?.split(' ').collect();
+    if rest.first() == Some(&"Z") {
+        return None;
+    }
+    let parent: i32 = rest.get(1)?.parse().ok()?;
+    let start_time: u64 = rest.get(19)?.parse().ok()?;
+    Some((Proc { pid, start_time, name }, parent))
+}
+
+pub fn descendants_of(root: u32) -> Vec<Proc> {
+    let all: Vec<(Proc, i32)> = fs::read_dir("/proc")
+        .expect("/proc")
+        .flatten()
+        .filter_map(|entry: fs::DirEntry| entry.file_name().to_string_lossy().parse::<i32>().ok())
+        .filter_map(read_proc)
+        .collect();
+    let mut found: Vec<Proc> = Vec::new();
+    let mut frontier: Vec<i32> = vec![i32::try_from(root).expect("pid")];
+    while !frontier.is_empty() {
+        let next: Vec<Proc> = all
+            .iter()
+            .filter(|(proc, parent): &&(Proc, i32)| frontier.contains(parent) && !found.contains(proc))
+            .map(|(proc, _): &(Proc, i32)| proc.clone())
+            .collect();
+        frontier = next.iter().map(|proc: &Proc| proc.pid).collect();
+        found.extend(next);
+    }
+    found
+}
+
+pub fn still_alive(procs: &[Proc]) -> Vec<Proc> {
+    procs
+        .iter()
+        .filter(|proc: &&Proc| {
+            read_proc(proc.pid).is_some_and(|(now, _): (Proc, i32)| now.start_time == proc.start_time)
+        })
+        .cloned()
+        .collect()
+}
+
+pub fn alive(pid: u32) -> bool {
+    i32::try_from(pid).ok().and_then(read_proc).is_some()
 }
 
 pub fn window_point(window: &Window, fx: f64, fy: f64) -> (u32, u32) {

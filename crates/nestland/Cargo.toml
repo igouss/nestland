@@ -9,6 +9,10 @@ publish.workspace = true
 [dependencies]
 gpui = { package = "gpui-ce", version = "=0.3.0" }
 gpui_platform = { package = "gpui_ce_platform", version = "=0.3.0" }
+gpui_wgpu = { package = "gpui_ce_wgpu", version = "=0.3.0" }
+ash = "0.38"
+futures = "0.3"
+libc = "0.2"
 nestland-host = { path = "../nestland-host" }
 
 [dev-dependencies]

@@ -3,13 +3,23 @@ set -eu
 out=$(mktemp -d "${TMPDIR:-/var/tmp}/nestland-pure.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 status=0
-for module in lifecycle buffers offer geometry hyprland_config input; do
-  source="crates/nestland-host/src/$module.rs"
+for source in \
+  crates/nestland-host/src/lifecycle.rs \
+  crates/nestland-host/src/buffers.rs \
+  crates/nestland-host/src/offer.rs \
+  crates/nestland-host/src/geometry.rs \
+  crates/nestland-host/src/hyprland_config.rs \
+  crates/nestland-host/src/input.rs \
+  crates/nestland/src/phase.rs \
+  crates/nestland/src/presentation.rs \
+  crates/nestland/src/geometry.rs \
+  crates/nestland/src/cli.rs; do
+  name=$(echo "$source" | sed 's|crates/||; s|/src/|_|; s|\.rs$||; s|-|_|g')
   if grep -nE 'std::(fs|io|net|process|thread|os|env|time)|unsafe|extern crate' "$source"; then
     echo "$source: I/O or unsafe in the pure core"
     status=1
   fi
-  if ! rustc --edition 2024 --crate-type lib --crate-name "pure_$module" --emit=metadata --out-dir "$out" "$source"; then
+  if ! rustc --edition 2024 --crate-type lib --crate-name "pure_$name" --emit=metadata --out-dir "$out" "$source"; then
     echo "$source: does not compile without the rest of the crate"
     status=1
   fi
