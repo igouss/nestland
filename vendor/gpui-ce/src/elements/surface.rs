@@ -1,7 +1,7 @@
 #[cfg(target_os = "windows")]
 use crate::WindowsScreenCaptureFrame;
 use crate::{
-    App, Bounds, DevicePixels, Element, ElementId, GlobalElementId, InspectorElementId,
+    App, Bounds, Corners, DevicePixels, Element, ElementId, GlobalElementId, InspectorElementId,
     IntoElement, LayoutId, ObjectFit, Pixels, Size, Style, StyleRefinement, Styled, Window,
 };
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -117,12 +117,14 @@ impl From<crate::ScreenCaptureFrame> for SurfaceSource {
 pub struct SurfaceOptions {
     /// Draw the source fully opaque, ignoring its alpha channel, as for `XRGB8888` frames.
     pub opaque: bool,
+    /// Clip the surface to a rounded rectangle with these corner radii.
+    pub corner_radii: Corners<Pixels>,
 }
 
 /// An element that shows a platform video or capture frame, such as a camera feed.
 ///
 /// Create one with [`surface`]. The frame is scaled into the element's bounds with [`ObjectFit`],
-/// and the element's opacity applies to it. Corner radii are not applied yet.
+/// and the element's opacity and corner radii apply to it.
 pub struct Surface {
     source: SurfaceSource,
     object_fit: ObjectFit,
@@ -210,15 +212,16 @@ impl Element for Surface {
         _: &mut App,
     ) {
         let new_bounds = self.object_fit.get_bounds(_bounds, self.source.size());
-        // TODO: Add support for corner_radii.
         let mut style = Style::default();
         style.refine(&self.style);
+        let corner_radii = style.corner_radii.to_pixels(_window.rem_size());
         _window.with_element_opacity(style.opacity, |window| {
             window.paint_surface_with(
                 new_bounds,
                 self.source.clone(),
                 SurfaceOptions {
                     opaque: self.opaque,
+                    corner_radii,
                 },
             );
         });

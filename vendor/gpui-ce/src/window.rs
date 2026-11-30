@@ -6575,6 +6575,10 @@ impl Window {
     ) {
         self.invalidator.debug_assert_paint();
 
+        let corner_radii = options
+            .corner_radii
+            .clamp_radii_for_quad_size(bounds.size)
+            .scale(self.scale_factor());
         let bounds = self.snap_bounds(bounds);
         let content_mask = self.snapped_content_mask();
         self.next_frame.scene.insert_primitive(PaintSurface {
@@ -6583,6 +6587,7 @@ impl Window {
             content_mask,
             source: source.into(),
             opaque: options.opaque,
+            corner_radii,
         });
     }
 

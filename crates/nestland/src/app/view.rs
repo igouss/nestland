@@ -48,7 +48,10 @@ fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, window: &mut Window) {
                         DevicePixels(i32::try_from(height).unwrap_or(i32::MAX)),
                     ),
                 },
-                SurfaceOptions { opaque: OPAQUE },
+                SurfaceOptions {
+                    opaque: OPAQUE,
+                    ..SurfaceOptions::default()
+                },
             );
         },
     );

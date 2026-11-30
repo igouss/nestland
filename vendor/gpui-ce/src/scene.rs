@@ -1551,6 +1551,9 @@ pub struct PaintSurface {
     /// Draw the source fully opaque, ignoring its alpha channel. Set it for formats whose
     /// fourth channel is padding, such as DRM `XRGB8888`, whose padding byte is undefined.
     pub opaque: bool,
+    /// The radius of each corner of [`PaintSurface::bounds`], in scaled pixels. The surface is
+    /// clipped to the rounded rectangle, with antialiased edges.
+    pub corner_radii: Corners<ScaledPixels>,
 }
 
 impl From<PaintSurface> for Primitive {
@@ -2032,6 +2035,7 @@ mod tests {
             content_mask: mask(),
             source: SurfaceSource::Unsupported(Size::default()),
             opaque: false,
+            corner_radii: Corners::default(),
         }
     }
 

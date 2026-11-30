@@ -322,6 +322,7 @@ mod tests {
                 },
                 source,
                 opaque: false,
+                corner_radii: gpui::Corners::default(),
             });
         }
         scene.finish();
