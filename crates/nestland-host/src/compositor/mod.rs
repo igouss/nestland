@@ -141,6 +141,7 @@ impl Host {
                         buffer.release();
                     }
                 }
+                buffers::Request::AnswerFrameCallbacks => self.answer_frame_callbacks(),
             }
         }
     }
@@ -150,6 +151,10 @@ impl Host {
     }
 
     pub(crate) fn presented(&mut self) {
+        self.buffer_input(&buffers::Input::Presented);
+    }
+
+    fn answer_frame_callbacks(&mut self) {
         let time: u32 = self.now_ms();
         for callback in self.pending_callbacks.drain(..) {
             callback.done(time);

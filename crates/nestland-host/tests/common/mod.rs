@@ -125,6 +125,13 @@ impl Nest {
         }
     }
 
+    pub fn release_pinned(&mut self) {
+        let pinned: BufferId = self.pinned.expect("a pinned buffer");
+        self.consumer = Consumer::ReleaseAndPresent;
+        self.session.release(pinned).expect("release");
+        self.session.presented().expect("presented");
+    }
+
     pub fn handle(&mut self, event: Event) {
         match event {
             Event::Lifecycle(event) => self.lifecycle.push(event),
@@ -272,4 +279,54 @@ pub fn centre(window: &Window) -> (f64, f64) {
         window.at.1 as f64 + window.size.1 as f64 / 2.0,
     );
     centre
+}
+
+pub fn animated_client(log: &std::path::Path) -> ClientCommand {
+    shell_client("while :; do date +%N; sleep 0.01; done", log)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Proc {
+    pub pid: i32,
+    pub start_time: u64,
+}
+
+fn read_proc(pid: i32) -> Option<(Proc, i32)> {
+    let stat: String = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    let close: usize = stat.rfind(')')?;
+    let rest: Vec<&str> = stat.get(close + 2..)?.split(' ').collect();
+    let parent: i32 = rest.get(1)?.parse().ok()?;
+    let start_time: u64 = rest.get(19)?.parse().ok()?;
+    Some((Proc { pid, start_time }, parent))
+}
+
+pub fn descendants_of_this_process() -> Vec<Proc> {
+    let all: Vec<(Proc, i32)> = fs::read_dir("/proc")
+        .expect("/proc")
+        .flatten()
+        .filter_map(|entry: fs::DirEntry| entry.file_name().to_string_lossy().parse::<i32>().ok())
+        .filter_map(read_proc)
+        .collect();
+    let mut found: Vec<Proc> = Vec::new();
+    let mut frontier: Vec<i32> = vec![i32::try_from(std::process::id()).expect("pid")];
+    while !frontier.is_empty() {
+        let next: Vec<Proc> = all
+            .iter()
+            .filter(|(proc, parent): &&(Proc, i32)| frontier.contains(parent) && !found.contains(proc))
+            .map(|(proc, _): &(Proc, i32)| proc.clone())
+            .collect();
+        frontier = next.iter().map(|proc: &Proc| proc.pid).collect();
+        found.extend(next);
+    }
+    found
+}
+
+pub fn still_alive(procs: &[Proc]) -> Vec<Proc> {
+    procs
+        .iter()
+        .filter(|proc: &&Proc| {
+            read_proc(proc.pid).is_some_and(|(now, _): (Proc, i32)| now.start_time == proc.start_time)
+        })
+        .cloned()
+        .collect()
 }

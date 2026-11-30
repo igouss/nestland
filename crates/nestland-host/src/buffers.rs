@@ -15,10 +15,18 @@ pub struct Current {
     pub consumer: Consumer,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Presentation {
+    #[default]
+    Idle,
+    Deferred,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Ledger {
     current: Option<Current>,
     draining: BTreeSet<BufferId>,
+    presentation: Presentation,
 }
 
 impl Ledger {
@@ -31,6 +39,15 @@ impl Ledger {
         self.draining.iter().copied()
     }
 
+    #[must_use]
+    pub fn presentation(&self) -> Presentation {
+        self.presentation
+    }
+
+    fn drains_only(&self, id: BufferId) -> bool {
+        self.draining.len() == 1 && self.draining.contains(&id)
+    }
+
     fn holds(&self, id: BufferId) -> bool {
         self.current.is_some_and(|current: Current| current.id == id) || self.draining.contains(&id)
     }
@@ -41,6 +58,7 @@ pub enum Input {
     Committed(BufferId),
     ConsumerReleased(BufferId),
     Destroyed(BufferId),
+    Presented,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,11 +68,14 @@ pub enum Fact {
     ConsumerDone(BufferId),
     ReturnedToClient(BufferId),
     Forgotten(BufferId),
+    PresentationDeferred,
+    DeferredPresentationAnswered,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Request {
     ReleaseToClient(BufferId),
+    AnswerFrameCallbacks,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -89,6 +110,14 @@ fn commit(ledger: &Ledger, id: BufferId) -> Decision {
     decision
 }
 
+fn answer_deferred_after(ledger: &Ledger, id: BufferId, mut decision: Decision) -> Decision {
+    if ledger.presentation == Presentation::Deferred && ledger.drains_only(id) {
+        decision.facts.push(Fact::DeferredPresentationAnswered);
+        decision.requests.push(Request::AnswerFrameCallbacks);
+    }
+    decision
+}
+
 fn consumer_released(ledger: &Ledger, id: BufferId) -> Decision {
     match ledger.current {
         Some(Current {
@@ -98,8 +127,22 @@ fn consumer_released(ledger: &Ledger, id: BufferId) -> Decision {
             facts: vec![Fact::ConsumerDone(id)],
             requests: Vec::new(),
         },
-        Some(_) | None if ledger.draining.contains(&id) => return_to_client(id),
+        Some(_) | None if ledger.draining.contains(&id) => answer_deferred_after(ledger, id, return_to_client(id)),
         Some(_) | None => Decision::default(),
+    }
+}
+
+fn presented(ledger: &Ledger) -> Decision {
+    if ledger.draining.is_empty() {
+        Decision {
+            facts: Vec::new(),
+            requests: vec![Request::AnswerFrameCallbacks],
+        }
+    } else {
+        Decision {
+            facts: vec![Fact::PresentationDeferred],
+            requests: Vec::new(),
+        }
     }
 }
 
@@ -108,11 +151,16 @@ pub fn decide(ledger: &Ledger, input: &Input) -> Decision {
     match input {
         Input::Committed(id) => commit(ledger, *id),
         Input::ConsumerReleased(id) => consumer_released(ledger, *id),
-        Input::Destroyed(id) if ledger.holds(*id) => Decision {
-            facts: vec![Fact::Forgotten(*id)],
-            requests: Vec::new(),
-        },
+        Input::Destroyed(id) if ledger.holds(*id) => answer_deferred_after(
+            ledger,
+            *id,
+            Decision {
+                facts: vec![Fact::Forgotten(*id)],
+                requests: Vec::new(),
+            },
+        ),
         Input::Destroyed(_) => Decision::default(),
+        Input::Presented => presented(ledger),
     }
 }
 
@@ -153,6 +201,14 @@ pub fn evolve(ledger: Ledger, fact: &Fact) -> Ledger {
             ledger
         }
         Fact::ReturnedToClient(id) | Fact::Forgotten(id) => forget(ledger, *id),
+        Fact::PresentationDeferred => Ledger {
+            presentation: Presentation::Deferred,
+            ..ledger
+        },
+        Fact::DeferredPresentationAnswered => Ledger {
+            presentation: Presentation::Idle,
+            ..ledger
+        },
     }
 }
 

@@ -1,5 +1,5 @@
 use nestland_host::buffers::{
-    BufferId, Consumer, Current, Decision, Fact, Input, Ledger, Request, apply, decide, evolve,
+    BufferId, Consumer, Current, Decision, Fact, Input, Ledger, Presentation, Request, apply, decide, evolve,
 };
 
 const A: BufferId = BufferId(1);
@@ -205,5 +205,111 @@ fn forgetting_another_buffer_keeps_the_current_one() {
             id: A,
             consumer: Consumer::Sampling
         })
+    );
+}
+
+#[test]
+fn presenting_with_nothing_draining_answers_frame_callbacks() {
+    assert_eq!(
+        requests(after(&[Input::Committed(A)]), Input::Presented),
+        vec![Request::AnswerFrameCallbacks]
+    );
+}
+
+#[test]
+fn presenting_with_nothing_committed_answers_frame_callbacks() {
+    assert_eq!(
+        requests(Ledger::default(), Input::Presented),
+        vec![Request::AnswerFrameCallbacks]
+    );
+}
+
+#[test]
+fn presenting_while_a_superseded_buffer_is_held_answers_nothing() {
+    assert_eq!(
+        requests(after(&[Input::Committed(A), Input::Committed(B)]), Input::Presented),
+        Vec::<Request>::new()
+    );
+}
+
+#[test]
+fn presenting_while_a_superseded_buffer_is_held_defers_the_presentation() {
+    assert_eq!(
+        after(&[Input::Committed(A), Input::Committed(B), Input::Presented]).presentation(),
+        Presentation::Deferred
+    );
+}
+
+#[test]
+fn releasing_the_last_draining_buffer_answers_a_deferred_presentation() {
+    assert_eq!(
+        requests(
+            after(&[Input::Committed(A), Input::Committed(B), Input::Presented]),
+            Input::ConsumerReleased(A)
+        ),
+        vec![Request::ReleaseToClient(A), Request::AnswerFrameCallbacks]
+    );
+}
+
+#[test]
+fn answering_a_deferred_presentation_makes_it_idle() {
+    assert_eq!(
+        after(&[
+            Input::Committed(A),
+            Input::Committed(B),
+            Input::Presented,
+            Input::ConsumerReleased(A)
+        ])
+        .presentation(),
+        Presentation::Idle
+    );
+}
+
+#[test]
+fn releasing_one_of_many_draining_buffers_keeps_the_presentation_deferred() {
+    assert_eq!(
+        requests(
+            after(&[
+                Input::Committed(A),
+                Input::Committed(B),
+                Input::Committed(C),
+                Input::Presented
+            ]),
+            Input::ConsumerReleased(A)
+        ),
+        vec![Request::ReleaseToClient(A)]
+    );
+}
+
+#[test]
+fn releasing_the_last_draining_buffer_without_a_presentation_answers_nothing_more() {
+    assert_eq!(
+        requests(
+            after(&[Input::Committed(A), Input::Committed(B)]),
+            Input::ConsumerReleased(A)
+        ),
+        vec![Request::ReleaseToClient(A)]
+    );
+}
+
+#[test]
+fn destroying_the_last_draining_buffer_answers_a_deferred_presentation() {
+    assert_eq!(
+        requests(
+            after(&[Input::Committed(A), Input::Committed(B), Input::Presented]),
+            Input::Destroyed(A)
+        ),
+        vec![Request::AnswerFrameCallbacks]
+    );
+}
+
+#[test]
+fn releasing_the_current_buffer_keeps_a_deferred_presentation() {
+    assert_eq!(
+        requests(
+            after(&[Input::Committed(A), Input::Committed(B), Input::Presented]),
+            Input::ConsumerReleased(B)
+        ),
+        Vec::<Request>::new()
     );
 }
