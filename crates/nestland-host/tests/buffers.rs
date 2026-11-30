@@ -324,3 +324,74 @@ fn recommitting_the_sampled_current_buffer_only_makes_it_current() {
         }
     );
 }
+
+#[test]
+fn a_presentation_answered_at_once_leaves_nothing_deferred() {
+    assert_eq!(
+        requests(
+            after(&[
+                Input::Committed(A),
+                Input::Committed(B),
+                Input::Presented,
+                Input::ConsumerReleased(A),
+                Input::Committed(C),
+                Input::Presented,
+                Input::Committed(A),
+            ]),
+            Input::ConsumerReleased(C)
+        ),
+        vec![Request::ReleaseToClient(C)]
+    );
+}
+
+#[test]
+fn a_presentation_with_nothing_draining_clears_an_earlier_deferral() {
+    assert_eq!(
+        after(&[
+            Input::Committed(A),
+            Input::Committed(B),
+            Input::Presented,
+            Input::Destroyed(A),
+            Input::Committed(C),
+            Input::ConsumerReleased(B),
+            Input::Presented,
+        ])
+        .presentation(),
+        Presentation::Idle
+    );
+}
+
+#[test]
+fn a_release_after_an_answered_presentation_answers_nothing() {
+    assert_eq!(
+        requests(
+            after(&[
+                Input::Committed(A),
+                Input::Committed(B),
+                Input::Presented,
+                Input::ConsumerReleased(B),
+                Input::Committed(A),
+                Input::Presented,
+                Input::Committed(C),
+            ]),
+            Input::ConsumerReleased(A)
+        ),
+        vec![Request::ReleaseToClient(A)]
+    );
+}
+
+#[test]
+fn a_commit_that_empties_the_draining_set_answers_a_deferred_presentation() {
+    assert_eq!(
+        requests(
+            after(&[
+                Input::Committed(A),
+                Input::Committed(B),
+                Input::Presented,
+                Input::ConsumerReleased(B),
+            ]),
+            Input::Committed(A)
+        ),
+        vec![Request::ReleaseToClient(B), Request::AnswerFrameCallbacks]
+    );
+}
