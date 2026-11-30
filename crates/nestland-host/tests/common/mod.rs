@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod keys;
+
 use std::collections::HashMap;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
@@ -11,10 +13,11 @@ use nestland_host::buffers::BufferId;
 use nestland_host::event::{Cursor, DmabufDescription, Event, Frame};
 use nestland_host::geometry::OutputSize;
 use nestland_host::hyprland_config::Rgb;
+use nestland_host::input::Input;
 use nestland_host::lifecycle::LifecycleEvent;
 use nestland_host::offer::{DeviceId, DmabufOffer, FormatModifier, Fourcc, Modifier};
 use nestland_host::readback::{Image, Readback};
-use nestland_host::{Session, SessionConfig};
+use nestland_host::{ClientCommand, Session, SessionConfig, Window};
 
 pub const STEP: Duration = Duration::from_millis(20);
 pub const START_TIMEOUT: Duration = Duration::from_secs(20);
@@ -200,4 +203,73 @@ impl Nest {
             .expect("latest buffer is known")
             .format
     }
+}
+
+pub const CLIENT_TIMEOUT: Duration = Duration::from_secs(20);
+pub const SETTLE: Duration = Duration::from_millis(700);
+pub const KEY_GAP: Duration = Duration::from_millis(8);
+
+pub fn shell_client(script: &str, log: &std::path::Path) -> ClientCommand {
+    ClientCommand {
+        program: "foot".into(),
+        args: vec!["--config=/dev/null".into(), "sh".into(), "-c".into(), script.into()],
+        log: Some(log.to_path_buf()),
+    }
+}
+
+pub fn interactive_shell(log: &std::path::Path) -> ClientCommand {
+    ClientCommand {
+        program: "foot".into(),
+        args: vec!["--config=/dev/null".into(), "sh".into()],
+        log: Some(log.to_path_buf()),
+    }
+}
+
+pub fn real_desktop_window_count() -> Result<usize, String> {
+    let output = std::process::Command::new("hyprctl")
+        .args(["clients", "-j"])
+        .output()
+        .map_err(|error| format!("hyprctl: {error}"))?;
+    let parsed: serde_json::Value =
+        serde_json::from_slice(&output.stdout).map_err(|error| format!("hyprctl json: {error}"))?;
+    parsed
+        .as_array()
+        .map(Vec::len)
+        .ok_or_else(|| "hyprctl: not a list".to_owned())
+}
+
+impl Nest {
+    pub fn launch(&mut self, client: ClientCommand) -> u32 {
+        let expected: usize = self.session.windows().map_or(0, |w: Vec<Window>| w.len()) + 1;
+        let pid: u32 = self.session.launch(client).expect("launch");
+        self.pump_until("the client window to map", CLIENT_TIMEOUT, |nest: &mut Nest| {
+            nest.session.windows().is_ok_and(|w: Vec<Window>| w.len() >= expected)
+        });
+        self.pump_for(SETTLE);
+        pid
+    }
+
+    pub fn send(&mut self, inputs: &[Input]) {
+        for input in inputs {
+            self.session.input(*input).expect("input");
+            self.pump_for(KEY_GAP);
+        }
+    }
+
+    pub fn windows(&self) -> Vec<Window> {
+        self.session.windows().expect("nested windows")
+    }
+
+    pub fn active(&self) -> Option<Window> {
+        self.session.active_window().expect("nested active window")
+    }
+}
+
+pub fn centre(window: &Window) -> (f64, f64) {
+    #[allow(clippy::cast_precision_loss)]
+    let centre: (f64, f64) = (
+        window.at.0 as f64 + window.size.0 as f64 / 2.0,
+        window.at.1 as f64 + window.size.1 as f64 / 2.0,
+    );
+    centre
 }
