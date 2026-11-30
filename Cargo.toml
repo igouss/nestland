@@ -5,6 +5,7 @@ members = ["crates/nestland-host"]
 [workspace.package]
 edition = "2024"
 authors = ["Iouri Goussev"]
+license = "GPL-3.0-or-later"
 publish = false
 
 [workspace.lints.rust]
