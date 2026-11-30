@@ -1,5 +1,6 @@
 #![allow(dead_code)]
 
+pub mod dmabuf_client;
 pub mod keys;
 
 use std::collections::HashMap;
