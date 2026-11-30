@@ -5,8 +5,8 @@ use std::sync::Arc;
 use gpui::{
     App, Bounds, ContentMask, Context, DevicePixels, DispatchPhase, Edges, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, KeyCodeEvent, KeyDownEvent, MouseButton, MouseDownEvent, MouseExitEvent,
-    MouseMoveEvent, MouseUpEvent, PaintQuad, ParentElement as _, Pixels, Render, ScrollWheelEvent, Size, Styled as _,
-    SurfaceSource, Window, canvas, div, point, px, rgb, size,
+    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, ScrollWheelEvent, Size, Styled as _,
+    SurfaceOptions, SurfaceSource, Window, canvas, div, point, px, rgb, size,
 };
 use gpui_wgpu::wgpu;
 use nestland_host::buffers::BufferId;
@@ -17,7 +17,7 @@ use crate::presentation::Screen;
 const TEXT: u32 = 0xd8_d0_e8;
 const ENTRY: u32 = 0x1a_13_26;
 const ENTRY_FOCUSED: u32 = 0x3a_2c_55;
-const BACKDROP: u32 = 0x00_00_00;
+const OPAQUE: bool = true;
 const BUTTONS: [MouseButton; 3] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle];
 
 type Shown = Option<(Arc<wgpu::Texture>, (u32, u32))>;
@@ -39,8 +39,7 @@ fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, window: &mut Window) {
             fade_out: Edges::default(),
         }),
         |window: &mut Window| {
-            window.paint_quad(PaintQuad::new(target).background(rgb(BACKDROP)));
-            window.paint_surface(
+            window.paint_surface_with(
                 target,
                 SurfaceSource::Texture {
                     texture,
@@ -49,6 +48,7 @@ fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, window: &mut Window) {
                         DevicePixels(i32::try_from(height).unwrap_or(i32::MAX)),
                     ),
                 },
+                SurfaceOptions { opaque: OPAQUE },
             );
         },
     );
