@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+pattern='map_async|get_mapped_range|write_buffer|write_texture|copy_texture_to_buffer|copy_buffer_to_texture|copy_texture_to_texture|create_buffer_init|map_memory|MAP_READ|MAP_WRITE|COPY_SRC|COPY_DST|TRANSFER_SRC|TRANSFER_DST|CursorImage|argb8888_premultiplied'
+if grep -rnE "$pattern" crates/nestland/src; then
+  echo "crates/nestland/src maps, reads, writes or copies pixel data; frames must reach GPUI as imported dma-bufs only"
+  exit 1
+fi

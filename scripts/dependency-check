@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+status=0
+host_tree=$(cargo tree -p nestland-host -e normal,build --prefix none --format '{p}')
+if ! echo "$host_tree" | grep -qE '^smithay '; then
+  echo "cargo tree listed no smithay for nestland-host; the check would prove nothing"
+  status=1
+fi
+if echo "$host_tree" | grep -E '^(gpui|gpui-ce|gpui_ce_[a-z_]+|wgpu|wgpu-core|wgpu-hal|ash) '; then
+  echo "nestland-host depends on GPUI or wgpu"
+  status=1
+fi
+exit "$status"
