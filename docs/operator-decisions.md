@@ -29,3 +29,17 @@ The second answered the question "write our own, or borrow GPL code and
 publish as GPL-3.0". Approves: licensing the project GPL-3.0-or-later and
 adapting GPL-3.0-or-later code (with its copyright notice kept and the source
 listed in NOTICE). Nothing else.
+
+> whatever guards we have now is good enouth, don't build views. cargo-deny I'll
+> do later. don't worry about attribition whatever.
+
+Approves: the existing GPU guard policy as it stands; no views command
+(cm-83x) is built; no cargo-deny gate is added; the Co-Authored-By line is the
+one the agent's own instructions give. Nothing else.
+
+> no, we have a workaround for this issue and that's good enouth
+
+The answer to whether to report nested Hyprland's (aquamarine's) ignoring of
+`wl_buffer.release` upstream or reproduce it on newer versions. Approves: no
+upstream report; the host's held-buffer workaround is the accepted fix.
+Nothing else.
