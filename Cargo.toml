@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/nestland-host", "crates/nestland"]
+exclude = ["vendor"]
 
 [workspace.package]
 edition = "2024"
@@ -17,6 +18,9 @@ pedantic = { level = "warn", priority = -1 }
 wildcard_enum_match_arm = "deny"
 missing_errors_doc = "allow"
 missing_panics_doc = "allow"
+
+[patch.crates-io]
+wgpu-hal = { path = "vendor/wgpu-hal" }
 
 [profile.release]
 lto = "fat"
