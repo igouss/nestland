@@ -11,6 +11,34 @@ const CHROME: Rgb = Rgb::new(0x2a, 0x1f, 0x3d);
 const NEST: Rgb = Rgb::new(0x3c, 0x9a, 0x56);
 const SETTLE: Duration = Duration::from_millis(1500);
 
+const TOOLBAR_HEIGHT: u32 = 36;
+
+fn nest_corner(offset: u32) -> (Option<Rgb>, String) {
+    let mut outer: Outer = Outer::start(&format!("corner-{offset}"), 800, 600);
+    let (_, window): (u32, Window) = outer.launch_app(&["--background", "3c9a56", "--modifier", "linear"]);
+    outer.wait_for_log("the nest is running", common::APP_TIMEOUT);
+    outer.pump_for(SETTLE);
+    let (x, y) = common::window_point(&window, 0.0, 0.0);
+    (
+        outer.read_latest().pixel(x + offset, y + TOOLBAR_HEIGHT + offset),
+        outer.app_log(),
+    )
+}
+
+#[test]
+#[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
+fn the_nest_has_rounded_corners() {
+    let (corner, log) = nest_corner(1);
+    assert_eq!(corner, Some(CHROME), "app log:\n{log}");
+}
+
+#[test]
+#[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
+fn inside_its_rounded_corner_the_nest_shows_its_colour() {
+    let (inside, log) = nest_corner(8);
+    assert_eq!(inside, Some(NEST), "app log:\n{log}");
+}
+
 fn nest_and_toolbar(modifier: &str) -> (Option<Rgb>, Option<Rgb>, String) {
     let mut outer: Outer = Outer::start(&format!("frames-{modifier}"), 800, 600);
     let (_, window): (u32, Window) = outer.launch_app(&["--background", "3c9a56", "--modifier", modifier]);

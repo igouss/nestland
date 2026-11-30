@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, DevicePixels, DispatchPhase, Edges, Entity, FocusHandle,
+    App, Bounds, ContentMask, Context, Corners, DevicePixels, DispatchPhase, Edges, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, KeyCodeEvent, KeyDownEvent, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, ScrollWheelEvent, Size, Styled as _,
     SurfaceOptions, SurfaceSource, Window, canvas, div, point, px, rgb, size,
@@ -18,6 +18,7 @@ const TEXT: u32 = 0xd8_d0_e8;
 const ENTRY: u32 = 0x1a_13_26;
 const ENTRY_FOCUSED: u32 = 0x3a_2c_55;
 const OPAQUE: bool = true;
+pub const NEST_CORNER_RADIUS: f32 = 8.0;
 const BUTTONS: [MouseButton; 3] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle];
 
 type Shown = Option<(Arc<wgpu::Texture>, (u32, u32))>;
@@ -50,7 +51,7 @@ fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, window: &mut Window) {
                 },
                 SurfaceOptions {
                     opaque: OPAQUE,
-                    ..SurfaceOptions::default()
+                    corner_radii: Corners::all(px(NEST_CORNER_RADIUS)),
                 },
             );
         },
