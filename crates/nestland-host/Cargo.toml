@@ -6,11 +6,17 @@ authors.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+readback = ["smithay/backend_egl", "smithay/backend_gbm", "smithay/renderer_gl"]
+
 [dependencies]
+smithay = { version = "0.7", default-features = false, features = ["wayland_frontend"] }
 libc = "0.2"
+serde_json = "1"
 
 [dev-dependencies]
 libc = "0.2"
+nestland-host = { path = ".", features = ["readback"] }
 
 [lints]
 workspace = true
