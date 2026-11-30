@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use nestland_host::buffers::BufferId;
 use nestland_host::event::{Cursor, DmabufDescription, Event, Frame};
 use nestland_host::geometry::OutputSize;
-use nestland_host::hyprland_config::Rgb;
+use nestland_host::hyprland_config::{Rgb, Scale};
 use nestland_host::input::Input;
 use nestland_host::lifecycle::LifecycleEvent;
 use nestland_host::offer::{DeviceId, DmabufOffer, FormatModifier, Fourcc, Modifier};
@@ -64,6 +64,10 @@ pub struct Watch {
 
 impl Outer {
     pub fn start(name: &str, width: u32, height: u32) -> Outer {
+        Outer::start_scaled(name, width, height, Scale::ONE)
+    }
+
+    pub fn start_scaled(name: &str, width: u32, height: u32, scale: Scale) -> Outer {
         let dir: PathBuf = test_dir(name);
         let offer: DmabufOffer = DmabufOffer::new(
             main_device(),
@@ -75,6 +79,7 @@ impl Outer {
         .expect("offer");
         let mut config: SessionConfig = SessionConfig::new(OutputSize::new(width, height).expect("size"), offer);
         config.background = Rgb::new(0x10, 0x10, 0x10);
+        config.scale = scale;
         config.scratch_parent = PathBuf::from("/var/tmp");
         config.hyprland_log = Some(dir.join("outer-hyprland.log"));
         config.start_timeout = START_TIMEOUT;

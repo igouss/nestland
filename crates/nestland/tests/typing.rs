@@ -6,6 +6,7 @@ use std::time::Duration;
 
 use common::{Outer, keys};
 use nestland_host::Window;
+use nestland_host::hyprland_config::Scale;
 use nestland_host::input::Input;
 
 const SETTLE: Duration = Duration::from_millis(1500);
@@ -21,7 +22,11 @@ fn shell_in(dir: &Path) -> String {
 }
 
 fn app_with(name: &str, clients: &[&Path]) -> (Outer, Window) {
-    let mut outer: Outer = Outer::start(name, 900, 600);
+    app_scaled(name, clients, Scale::ONE)
+}
+
+fn app_scaled(name: &str, clients: &[&Path], scale: Scale) -> (Outer, Window) {
+    let mut outer: Outer = Outer::start_scaled(name, 1800, 1200, scale);
     let mut owned: Vec<String> = vec!["--modifier".into(), "linear".into()];
     for dir in clients {
         owned.push("--exec".into());
@@ -37,16 +42,16 @@ fn app_with(name: &str, clients: &[&Path]) -> (Outer, Window) {
     (outer, window)
 }
 
-fn motion_to(window: &Window, fx: f64, fy: f64) -> [Input; 2] {
+fn motion_to(window: &Window, fx: f64, fy: f64, scale: f64) -> [Input; 2] {
     let (x, y) = common::window_point(window, fx, fy);
     [
         Input::PointerMotion {
-            x: f64::from(x) - 1.0,
-            y: f64::from(y) - 1.0,
+            x: f64::from(x) * scale - 1.0,
+            y: f64::from(y) * scale - 1.0,
         },
         Input::PointerMotion {
-            x: f64::from(x),
-            y: f64::from(y),
+            x: f64::from(x) * scale,
+            y: f64::from(y) * scale,
         },
     ]
 }
@@ -97,15 +102,15 @@ fn without_the_escape_chord_typing_stays_in_the_nest() {
     assert!(!marker.exists());
 }
 
-fn markers_after(name: &str, second_half: f64) -> Vec<(bool, bool)> {
+fn markers_after(name: &str, second_half: f64, scale: Scale) -> Vec<(bool, bool)> {
     let first: PathBuf = client_dir(&format!("{name}-first"));
     let second: PathBuf = client_dir(&format!("{name}-second"));
-    let (mut outer, window) = app_with(name, &[&first, &second]);
-    outer.send(&motion_to(&window, 0.25, 0.6));
+    let (mut outer, window) = app_scaled(name, &[&first, &second], scale);
+    outer.send(&motion_to(&window, 0.25, 0.6, scale.get()));
     outer.pump_for(Duration::from_millis(500));
     outer.send(&keys::typed("touch one\n"));
     outer.pump_for(SETTLE);
-    outer.send(&motion_to(&window, second_half, 0.6));
+    outer.send(&motion_to(&window, second_half, 0.6, scale.get()));
     outer.pump_for(Duration::from_millis(500));
     outer.send(&keys::typed("touch two\n"));
     outer.pump_for(SETTLE);
@@ -118,7 +123,7 @@ fn markers_after(name: &str, second_half: f64) -> Vec<(bool, bool)> {
 #[test]
 #[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
 fn pointer_motion_to_the_other_half_moves_the_keyboard_to_the_other_client() {
-    let markers: Vec<(bool, bool)> = markers_after("pointer-across", 0.75);
+    let markers: Vec<(bool, bool)> = markers_after("pointer-across", 0.75, Scale::ONE);
     assert!(
         markers == vec![(true, false), (false, true)] || markers == vec![(false, true), (true, false)],
         "{markers:?}"
@@ -128,9 +133,19 @@ fn pointer_motion_to_the_other_half_moves_the_keyboard_to_the_other_client() {
 #[test]
 #[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
 fn pointer_motion_within_one_half_keeps_the_keyboard_on_its_client() {
-    let markers: Vec<(bool, bool)> = markers_after("pointer-within", 0.3);
+    let markers: Vec<(bool, bool)> = markers_after("pointer-within", 0.3, Scale::ONE);
     assert!(
         markers == vec![(true, false), (true, false)] || markers == vec![(false, true), (false, true)],
+        "{markers:?}"
+    );
+}
+
+#[test]
+#[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
+fn at_scale_two_pointer_motion_to_the_other_half_moves_the_keyboard() {
+    let markers: Vec<(bool, bool)> = markers_after("pointer-scaled", 0.75, Scale::new(2.0).expect("scale"));
+    assert!(
+        markers == vec![(true, false), (false, true)] || markers == vec![(false, true), (true, false)],
         "{markers:?}"
     );
 }
