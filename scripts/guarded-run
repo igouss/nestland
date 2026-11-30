@@ -1,0 +1,20 @@
+#!/bin/sh
+set -eu
+keep="${NESTLAND_RENDER_NODE:-/dev/dri/renderD128}"
+uid=$(id -u)
+gid=$(id -g)
+exec unshare --user --map-root-user --mount --pid --fork --kill-child --mount-proc -- sh -c '
+  keep=$1
+  uid=$2
+  gid=$3
+  shift 3
+  keep_device=$(readlink -f "/sys/class/drm/$(basename "$(readlink -f "$keep")")/device")
+  for node in /dev/dri/card* /dev/dri/renderD*; do
+    [ -e "$node" ] || continue
+    device=$(readlink -f "/sys/class/drm/$(basename "$node")/device")
+    if [ "$device" != "$keep_device" ]; then
+      mount --bind /dev/null "$node"
+    fi
+  done
+  exec unshare --user --map-user="$uid" --map-group="$gid" -- catatonit -g -- "$@"
+' guarded-run "$keep" "$uid" "$gid" "$@"
