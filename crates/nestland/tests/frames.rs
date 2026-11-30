@@ -18,10 +18,10 @@ fn nest_and_toolbar(modifier: &str) -> (Option<Rgb>, Option<Rgb>, String) {
     outer.pump_for(SETTLE);
     let image: Image = outer.read_latest();
     let (nest_x, nest_y) = common::window_point(&window, 0.5, 0.6);
-    let (bar_x, bar_y) = common::window_point(&window, 0.95, 0.0);
+    let (bar_x, bar_y) = common::window_point(&window, 0.0, 0.0);
     (
         image.pixel(nest_x, nest_y),
-        image.pixel(bar_x, bar_y + 10),
+        image.pixel(bar_x + 4, bar_y + 4),
         outer.app_log(),
     )
 }

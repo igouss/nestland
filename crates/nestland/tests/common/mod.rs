@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod keys;
+
 use std::collections::HashMap;
 use std::fs;
 use std::io::{Read as _, Write as _};
@@ -13,6 +15,7 @@ use nestland_host::buffers::BufferId;
 use nestland_host::event::{DmabufDescription, Event, Frame};
 use nestland_host::geometry::OutputSize;
 use nestland_host::hyprland_config::Rgb;
+use nestland_host::input::Input;
 use nestland_host::lifecycle::LifecycleEvent;
 use nestland_host::offer::{DeviceId, DmabufOffer, FormatModifier, Fourcc, Modifier};
 use nestland_host::readback::{Image, Readback};
@@ -21,6 +24,7 @@ use nestland_host::{ClientCommand, Session, SessionConfig, Window};
 pub const STEP: Duration = Duration::from_millis(20);
 pub const START_TIMEOUT: Duration = Duration::from_secs(20);
 pub const APP_TIMEOUT: Duration = Duration::from_secs(30);
+pub const KEY_GAP: Duration = Duration::from_millis(15);
 
 pub fn render_node() -> PathBuf {
     std::env::var_os("NESTLAND_RENDER_NODE").map_or_else(|| PathBuf::from("/dev/dri/renderD128"), PathBuf::from)
@@ -175,6 +179,13 @@ impl Outer {
 }
 
 impl Outer {
+    pub fn send(&mut self, inputs: &[Input]) {
+        for input in inputs {
+            self.session.input(*input).expect("input");
+            self.pump_for(KEY_GAP);
+        }
+    }
+
     pub fn active_pid(&self) -> Option<i64> {
         self.session
             .active_window()

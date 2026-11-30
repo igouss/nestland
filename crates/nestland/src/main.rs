@@ -2,13 +2,14 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use gpui::{
-    App, AppContext as _, Bounds, Entity, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowHandle,
+    App, AppContext as _, Bounds, Context, Entity, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowHandle,
     WindowOptions, px, size,
 };
 use gpui_wgpu::WgpuContextHandle;
 use nestland::app::{self, Nest};
 use nestland::cli::{self, Options, Parsed};
 use nestland::gpu;
+use nestland::keyboard::Chord;
 use nestland::settings::{self, Settings};
 use nestland_host::guard;
 use nestland_host::offer::DeviceId;
@@ -86,7 +87,15 @@ fn open(settings: Settings, cx: &mut App) {
                     std::process::exit(2);
                 }
             };
-            let nest: Entity<Nest> = cx.new(|_| Nest::new(settings, gpu));
+            let chord: Chord = match Chord::parse(&settings.options.escape_chord) {
+                Ok(chord) => chord,
+                Err(error) => {
+                    eprintln!("nestland: --escape-chord: {error}");
+                    std::process::exit(2);
+                }
+            };
+            let nest: Entity<Nest> = cx.new(|cx: &mut Context<Nest>| Nest::new(settings, chord, gpu, cx));
+            nest.update(cx, |nest: &mut Nest, cx: &mut Context<Nest>| nest.attach(window, cx));
             let closing: Entity<Nest> = nest.clone();
             window.on_window_should_close(cx, move |_window: &mut Window, cx: &mut App| {
                 closing.update(cx, |nest: &mut Nest, cx| nest.close(cx));

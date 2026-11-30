@@ -13,7 +13,9 @@ for source in \
   crates/nestland/src/phase.rs \
   crates/nestland/src/presentation.rs \
   crates/nestland/src/geometry.rs \
-  crates/nestland/src/cli.rs; do
+  crates/nestland/src/cli.rs \
+  crates/nestland/src/keyboard.rs \
+  crates/nestland/src/pointer.rs; do
   name=$(echo "$source" | sed 's|crates/||; s|/src/|_|; s|\.rs$||; s|-|_|g')
   if grep -nE 'std::(fs|io|net|process|thread|os|env|time)|unsafe|extern crate' "$source"; then
     echo "$source: I/O or unsafe in the pure core"

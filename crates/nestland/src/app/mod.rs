@@ -7,11 +7,7 @@ use std::time::{Duration, Instant};
 
 use futures::StreamExt as _;
 use futures::channel::mpsc::{UnboundedReceiver, unbounded};
-use gpui::{
-    App, AsyncApp, Bounds, ContentMask, Context, DevicePixels, Edges, Entity, IntoElement, PaintQuad,
-    ParentElement as _, Pixels, Render, Size, Styled as _, SurfaceSource, WeakEntity, Window, canvas, div, point, px,
-    rgb, size,
-};
+use gpui::{AsyncApp, Bounds, Context, FocusHandle, Pixels, Subscription, WeakEntity, Window};
 use gpui_wgpu::{WgpuContextHandle, wgpu};
 use nestland_host::SessionConfig;
 use nestland_host::buffers::BufferId;
@@ -22,14 +18,16 @@ use nestland_host::lifecycle::{EndReason as HostEnd, Exit, LifecycleEvent};
 use crate::bridge::{Bridge, FromHost, ToHost};
 use crate::geometry::{self, DeviceSize, Resize, ResizeStep};
 use crate::gpu;
+use crate::keyboard::{Chord, Forwarder};
 use crate::phase::{self, EndReason, Phase};
 use crate::presentation::{self, Screen};
 use crate::settings::{self, Settings};
 
+mod input;
+mod view;
+
 pub const CHROME: u32 = 0x2a_1f_3d;
 pub const TOOLBAR_HEIGHT: f32 = 36.0;
-const TEXT: u32 = 0xd8_d0_e8;
-const BACKDROP: u32 = 0x00_00_00;
 
 struct Imported {
     texture: Arc<wgpu::Texture>,
@@ -56,12 +54,26 @@ pub struct Nest {
     painting: Option<BufferId>,
     status: String,
     clock: Instant,
+    chord: Chord,
+    forwarder: Forwarder,
+    surface_focus: FocusHandle,
+    entry_focus: FocusHandle,
+    entry: String,
+    pointer: Option<(f64, f64)>,
+    subscriptions: Vec<Subscription>,
 }
 
 impl Nest {
     #[must_use]
-    pub fn new(settings: Settings, gpu: WgpuContextHandle) -> Nest {
+    pub fn new(settings: Settings, chord: Chord, gpu: WgpuContextHandle, cx: &mut Context<Nest>) -> Nest {
         Nest {
+            chord,
+            forwarder: Forwarder::default(),
+            surface_focus: cx.focus_handle(),
+            entry_focus: cx.focus_handle(),
+            entry: String::new(),
+            pointer: None,
+            subscriptions: Vec::new(),
             settings,
             gpu,
             phase: Phase::Starting,
@@ -106,6 +118,41 @@ impl Nest {
                 phase::Request::Quit => cx.quit(),
             }
         }
+    }
+
+    pub fn attach(&mut self, window: &mut Window, cx: &mut Context<Nest>) {
+        let focus: FocusHandle = self.surface_focus.clone();
+        let gained: Subscription = cx.on_focus(
+            &focus,
+            window,
+            |nest: &mut Nest, window: &mut Window, _cx: &mut Context<Nest>| {
+                if window.is_window_active() {
+                    nest.focus_gained();
+                }
+            },
+        );
+        let lost: Subscription = cx.on_blur(
+            &focus,
+            window,
+            |nest: &mut Nest, _window: &mut Window, _cx: &mut Context<Nest>| {
+                nest.focus_lost();
+            },
+        );
+        let activation: Subscription = cx.observe_window_activation(
+            window,
+            |nest: &mut Nest, window: &mut Window, _cx: &mut Context<Nest>| {
+                if !nest.surface_focus.is_focused(window) {
+                    return;
+                }
+                if window.is_window_active() {
+                    nest.focus_gained();
+                } else {
+                    nest.focus_lost();
+                }
+            },
+        );
+        self.subscriptions.extend([gained, lost, activation]);
+        window.focus(&self.surface_focus, cx);
     }
 
     pub fn close(&mut self, cx: &mut Context<Nest>) {
@@ -287,6 +334,15 @@ impl Nest {
         self.screen_input(&presentation::Input::Painted(id), cx);
     }
 
+    fn shown(&self) -> Option<(BufferId, &Imported)> {
+        presentation::to_paint(&self.screen)
+            .and_then(|id: BufferId| self.imported.get(&id).map(|imported: &Imported| (id, imported)))
+    }
+
+    fn shown_size(&self) -> Option<(u32, u32)> {
+        self.shown().map(|(_, imported): (BufferId, &Imported)| imported.size)
+    }
+
     fn status_line(&self) -> String {
         let phase: String = match &self.phase {
             Phase::Starting => "starting".to_owned(),
@@ -318,95 +374,5 @@ fn describe(reason: &EndReason) -> String {
         EndReason::HyprlandExitedWithCode(code) => format!("Hyprland exited with code {code}"),
         EndReason::HyprlandKilledBySignal(signal) => format!("Hyprland was killed by signal {signal}"),
         EndReason::StartFailed(detail) => format!("could not start: {detail}"),
-    }
-}
-
-impl Render for Nest {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Nest>) -> impl IntoElement {
-        let shown: Option<(BufferId, Arc<wgpu::Texture>, (u32, u32))> =
-            presentation::to_paint(&self.screen).and_then(|id: BufferId| {
-                self.imported
-                    .get(&id)
-                    .map(|imported: &Imported| (id, imported.texture.clone(), imported.size))
-            });
-        if let (Screen::Pending { next, .. }, Some((id, _, _))) = (self.screen, shown.as_ref())
-            && *id == next
-            && self.painting != Some(next)
-        {
-            self.painting = Some(next);
-            let entity: Entity<Nest> = cx.entity();
-            window.on_next_frame(move |_window: &mut Window, cx: &mut App| {
-                entity.update(cx, |nest: &mut Nest, cx: &mut Context<Nest>| nest.painted(next, cx));
-            });
-        }
-        let area: Rc<Cell<Option<Area>>> = self.area.clone();
-        let entity: Entity<Nest> = cx.entity();
-        let texture: Option<(Arc<wgpu::Texture>, (u32, u32))> = shown.map(|(_, texture, size)| (texture, size));
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(rgb(CHROME))
-            .text_color(rgb(TEXT))
-            .child(
-                div()
-                    .h(px(TOOLBAR_HEIGHT))
-                    .flex()
-                    .items_center()
-                    .px(px(12.0))
-                    .child(format!("nestland | {}", self.status_line())),
-            )
-            .child(
-                div().flex_1().relative().child(
-                    canvas(
-                        move |bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
-                            let observed: Area = Area {
-                                bounds,
-                                scale: window.scale_factor(),
-                            };
-                            if area.get() != Some(observed) {
-                                area.set(Some(observed));
-                                cx.defer(move |cx: &mut App| {
-                                    entity.update(cx, |nest: &mut Nest, cx: &mut Context<Nest>| {
-                                        nest.area_changed(observed, cx);
-                                    });
-                                });
-                            }
-                        },
-                        move |bounds: Bounds<Pixels>, (): (), window: &mut Window, _cx: &mut App| {
-                            let Some((texture, (width, height))) = texture else {
-                                return;
-                            };
-                            let scale: f32 = window.scale_factor();
-                            #[allow(clippy::cast_precision_loss)]
-                            let logical: Size<Pixels> = size(px(width as f32 / scale), px(height as f32 / scale));
-                            let target: Bounds<Pixels> = Bounds {
-                                origin: point(bounds.origin.x, bounds.origin.y),
-                                size: logical,
-                            };
-                            window.with_content_mask(
-                                Some(ContentMask {
-                                    bounds,
-                                    fade_out: Edges::default(),
-                                }),
-                                |window: &mut Window| {
-                                    window.paint_quad(PaintQuad::new(target).background(rgb(BACKDROP)));
-                                    window.paint_surface(
-                                        target,
-                                        SurfaceSource::Texture {
-                                            texture,
-                                            size: size(
-                                                DevicePixels(i32::try_from(width).unwrap_or(i32::MAX)),
-                                                DevicePixels(i32::try_from(height).unwrap_or(i32::MAX)),
-                                            ),
-                                        },
-                                    );
-                                },
-                            );
-                        },
-                    )
-                    .size_full(),
-                ),
-            )
     }
 }
