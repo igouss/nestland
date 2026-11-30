@@ -79,6 +79,7 @@ pub(crate) struct Host {
     pub focused: bool,
     pub toplevel: Option<ToplevelSurface>,
     pub cursor_surface: Option<WlSurface>,
+    pub cursor_buffer: Option<WlBuffer>,
     pub shell_clients: Vec<ShellClient>,
     pub buffer_ids: HashMap<ObjectId, BufferId>,
     pub buffers: HashMap<BufferId, WlBuffer>,

@@ -49,11 +49,19 @@ pub struct CursorImage {
     pub argb8888_premultiplied: Vec<u8>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Debug)]
+pub struct CursorBuffer {
+    pub dmabuf: DmabufDescription,
+    pub hotspot_x: i32,
+    pub hotspot_y: i32,
+}
+
+#[derive(Debug)]
 pub enum Cursor {
     Hidden,
     Named(String),
     Image(CursorImage),
+    Buffer(CursorBuffer),
 }
 
 #[derive(Debug)]

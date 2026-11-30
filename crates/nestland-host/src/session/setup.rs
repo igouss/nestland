@@ -165,6 +165,7 @@ fn host(
         focused: true,
         toplevel: None,
         cursor_surface: None,
+        cursor_buffer: None,
         shell_clients: Vec::new(),
         buffer_ids: HashMap::new(),
         buffers: HashMap::new(),

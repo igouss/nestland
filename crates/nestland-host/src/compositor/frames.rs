@@ -9,6 +9,7 @@ use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_shm;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
 use smithay::reexports::wayland_server::{DisplayHandle, Resource as _};
+use smithay::utils::{Logical, Point};
 use smithay::wayland::compositor::{
     BufferAssignment, CompositorHandler, Damage, SurfaceAttributes, add_blocker, with_states,
 };
@@ -17,7 +18,7 @@ use smithay::wayland::shm::{BufferData, with_buffer_contents};
 
 use super::Host;
 use crate::buffers::{self, BufferId};
-use crate::event::{Cursor, CursorImage, DmabufDescription, DmabufPlane, Event, Frame, Rect};
+use crate::event::{Cursor, CursorBuffer, CursorImage, DmabufDescription, DmabufPlane, Event, Frame, Rect};
 use crate::lifecycle::{self};
 use crate::offer::{FormatModifier, Fourcc, Modifier};
 
@@ -140,25 +141,37 @@ impl Host {
             }
             None => return,
         };
-        let pixels: Option<(u32, u32, Vec<u8>)> = cursor_pixels(&buffer);
-        buffer.release();
-        let Some((width, height, argb)) = pixels else {
-            return;
-        };
-        let hotspot = with_states(surface, |states| {
+        let hotspot: Point<i32, Logical> = with_states(surface, |states| {
             states
                 .data_map
                 .get::<CursorImageSurfaceData>()
                 .and_then(|data: &CursorImageSurfaceData| data.lock().ok().map(|attributes| attributes.hotspot))
         })
         .unwrap_or_default();
-        self.send(Event::Cursor(Cursor::Image(CursorImage {
-            width,
-            height,
-            hotspot_x: hotspot.x,
-            hotspot_y: hotspot.y,
-            argb8888_premultiplied: argb,
-        })));
+        let cursor: Option<Cursor> = match get_dmabuf(&buffer) {
+            Ok(dmabuf) => describe(dmabuf).ok().map(|dmabuf: DmabufDescription| {
+                Cursor::Buffer(CursorBuffer {
+                    dmabuf,
+                    hotspot_x: hotspot.x,
+                    hotspot_y: hotspot.y,
+                })
+            }),
+            Err(_) => cursor_pixels(&buffer).map(|(width, height, argb): (u32, u32, Vec<u8>)| {
+                Cursor::Image(CursorImage {
+                    width,
+                    height,
+                    hotspot_x: hotspot.x,
+                    hotspot_y: hotspot.y,
+                    argb8888_premultiplied: argb,
+                })
+            }),
+        };
+        if let Some(previous) = self.cursor_buffer.replace(buffer) {
+            previous.release();
+        }
+        if let Some(cursor) = cursor {
+            self.send(Event::Cursor(cursor));
+        }
     }
 
     pub(super) fn before_commit(&mut self, surface: &WlSurface) {
