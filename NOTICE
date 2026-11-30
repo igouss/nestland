@@ -1,0 +1,18 @@
+nestland
+Copyright (C) 2026 Iouri Goussev
+Licensed under the GNU General Public License, version 3 or later (LICENSE).
+
+Patterns adapted from permissive sources (no code copied verbatim):
+
+- crates/nestland-host/src/compositor/handlers.rs and
+  crates/nestland-host/src/session/setup.rs follow the handler and delegate
+  boilerplate of smithay's examples/minimal.rs (smithay 0.7.0, MIT License,
+  Copyright (c) 2017 Victor Berger and Victoria Brekenfeld).
+- crates/nestland-host/src/compositor/frames.rs (before_commit) follows the
+  dma-buf blocker pre-commit hook of smithay's anvil compositor (smithay,
+  MIT License).
+- crates/nestland-host/hyprland.lua.in takes its monitor block from Hyprland's
+  example configuration (Hyprland, BSD-3-Clause License,
+  Copyright (c) 2022-2026, vaxerski).
+
+No code from GPL-licensed projects has been copied into this repository.
