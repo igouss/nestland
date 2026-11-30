@@ -8,14 +8,15 @@ enforces it. History lives in git.
 | Crate | Holds | Force |
 |---|---|---|
 | `crates/nestland-host` | everything that needs smithay or child processes, nothing that needs GPUI | isolation from a heavy dependency in both directions: the app's UI code never compiles smithay types, and the host builds and is tested headlessly with no GUI toolkit; the headless end-to-end tests in `crates/nestland-host/tests` are the test seam that uses it |
-| `crates/nestland` (next) | the GPUI binary: imports frames, paints them, forwards input | the app |
+| `crates/nestland` | the GPUI binary: imports frames, paints them, forwards input; see [app.md](app.md) | the app; isolation from smithay is the host's force above |
 
-Gate: the workspace manifest lists the members; the host's `Cargo.toml`
-has no GPUI dependency.
+Gate: `scripts/dependency-check` fails when `cargo tree` for
+`nestland-host` reaches GPUI, wgpu or ash (a consequence check, cm-clt).
 
-Vendored third-party crates (`vendor/`, added with the app) are outside the
-workspace lints and outside the no-comments gate, which covers `crates/`,
-`gates.sh` and `scripts/` only.
+Vendored third-party crates (`vendor/`, see
+[vendor-patches.md](vendor-patches.md)) are excluded from the workspace, so
+the workspace lints, rustfmt and the no-comments gate (which covers
+`crates/`, `gates.sh` and `scripts/`) do not apply to them.
 
 ## Inside the host: a pure core as modules, not a crate
 
@@ -165,5 +166,5 @@ What the tests assume rather than prove, and what each assumption voids:
 
 ## Views
 
-A command that regenerates the dependency graph and the lifecycle's state
-machine from the code (cm-83x) is not built yet.
+No views command is built: the owner decided so on 2026-11-30
+(docs/operator-decisions.md).

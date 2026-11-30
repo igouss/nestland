@@ -15,4 +15,17 @@ Patterns adapted from permissive sources (no code copied verbatim):
   example configuration (Hyprland, BSD-3-Clause License,
   Copyright (c) 2022-2026, vaxerski).
 
+- The vendored wgpu-hal patch that acquires imported textures from the
+  foreign queue family follows the acquire barrier of wlroots' Vulkan renderer
+  (render/vulkan/renderer.c, MIT License, Copyright (c) 2017, 2018 Drew
+  DeVault and Copyright (c) 2014 Jari Vetoniemi).
+
+Vendored third-party crates (vendor/, unchanged except for the patches listed
+in docs/vendor-patches.md), each under its own licence file where the
+published package ships one:
+
+- gpui-ce, gpui_ce_linux, gpui_ce_render, gpui_ce_wgpu 0.3.0: Apache-2.0
+  (Zed Industries and the gpui-ce contributors).
+- wgpu-hal 29.0.4: MIT OR Apache-2.0 (the gfx-rs developers).
+
 No code from GPL-licensed projects has been copied into this repository.
