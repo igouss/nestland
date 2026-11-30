@@ -20,6 +20,7 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 
 [patch.crates-io]
+gpui-ce = { path = "vendor/gpui-ce" }
 wgpu-hal = { path = "vendor/wgpu-hal" }
 
 [profile.release]
