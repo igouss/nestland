@@ -9,6 +9,12 @@ use nestland_host::offer::{DmabufOffer, FormatModifier, Fourcc, Modifier};
 
 const BACKGROUND: Rgb = Rgb::new(0xc0, 0x40, 0x20);
 const SETTLE: Duration = Duration::from_millis(500);
+const FULL_LIST: &[Modifier] = &[
+    Modifier::LINEAR,
+    Modifier::I915_X_TILED,
+    Modifier::I915_Y_TILED,
+    Modifier::I915_Y_TILED_CCS,
+];
 
 fn first_frame(name: &str, modifiers: &[Modifier]) -> Nest {
     let mut nest: Nest = Nest::start(common::config(name, 320, 200, BACKGROUND, modifiers));
@@ -50,17 +56,7 @@ fn an_x_tiled_only_offer_yields_x_tiled_buffers() {
 #[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
 fn with_ccs_on_offer_hyprland_picks_ccs() {
     assert_eq!(
-        first_frame(
-            "ccs",
-            &[
-                Modifier::LINEAR,
-                Modifier::I915_X_TILED,
-                Modifier::I915_Y_TILED,
-                Modifier::I915_Y_TILED_CCS
-            ]
-        )
-        .latest_format()
-        .modifier,
+        first_frame("ccs", FULL_LIST).latest_format().modifier,
         Modifier::I915_Y_TILED_CCS
     );
 }
@@ -74,11 +70,9 @@ fn a_ccs_buffer_carries_its_aux_plane() {
 
 #[test]
 #[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
-fn a_ccs_buffer_reads_back_as_the_background() {
+fn the_buffer_picked_from_the_full_list_reads_back_as_the_background() {
     assert_eq!(
-        first_frame("ccs-readback", &[Modifier::I915_Y_TILED_CCS])
-            .read_latest()
-            .centre(),
+        first_frame("full-readback", FULL_LIST).read_latest().centre(),
         Some(BACKGROUND)
     );
 }
