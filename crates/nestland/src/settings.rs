@@ -93,7 +93,6 @@ pub fn session_config(
     let (red, green, blue) = settings.options.background;
     config.background = Rgb::new(red, green, blue);
     config.keyboard = keyboard();
-    config.scratch_parent = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     config.hyprland_log = std::env::var_os("NESTLAND_HYPRLAND_LOG").map(PathBuf::from);
     Ok(config)
 }
