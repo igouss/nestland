@@ -313,3 +313,14 @@ fn releasing_the_current_buffer_keeps_a_deferred_presentation() {
         Vec::<Request>::new()
     );
 }
+
+#[test]
+fn recommitting_the_sampled_current_buffer_only_makes_it_current() {
+    assert_eq!(
+        decide(&after(&[Input::Committed(A)]), &Input::Committed(A)),
+        Decision {
+            facts: vec![Fact::BecameCurrent(A)],
+            requests: Vec::new()
+        }
+    );
+}

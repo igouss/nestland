@@ -63,3 +63,8 @@ fn a_modifier_set_contains_what_was_added() {
 fn a_modifier_set_lacks_what_was_not_added() {
     assert!(!Modifiers::NONE.with(ModifierKey::Logo).contains(ModifierKey::Alt));
 }
+
+#[test]
+fn adding_a_modifier_twice_keeps_it() {
+    assert!(SHIFT.with(ModifierKey::Shift).contains(ModifierKey::Shift));
+}

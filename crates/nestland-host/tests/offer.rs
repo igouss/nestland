@@ -74,3 +74,11 @@ fn an_offer_keeps_its_main_device() {
 fn the_fourcc_code_is_little_endian() {
     assert_eq!(Fourcc::XRGB8888, Fourcc(0x3432_5258));
 }
+
+#[test]
+fn an_empty_offer_explains_itself() {
+    assert_eq!(
+        OfferError::NoFormats.to_string(),
+        "the dma-buf offer lists no format/modifier pair"
+    );
+}

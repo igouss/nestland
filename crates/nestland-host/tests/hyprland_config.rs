@@ -118,3 +118,8 @@ fn a_side_of_the_maximum_is_accepted() {
 fn a_side_above_the_maximum_is_refused() {
     assert_eq!(OutputSize::new(1, OutputSize::MAX_SIDE + 1), None);
 }
+
+#[test]
+fn an_output_size_keeps_its_height() {
+    assert_eq!(OutputSize::new(3, 7).map(OutputSize::height), Some(7));
+}
