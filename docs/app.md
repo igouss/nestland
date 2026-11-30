@@ -72,10 +72,16 @@ colours shows one of them (`tests/first_frames.rs`).
 
 ## Imported buffers keep their contents and compression on first use
 
-The image is created in `PREINITIALIZED` and wrapped with the vendored
-wgpu-hal's `texture_from_raw_foreign`, so its first barrier acquires it from
-`VK_QUEUE_FAMILY_FOREIGN_EXT` instead of transitioning from `UNDEFINED`
-(`docs/vendor-patches.md`). Force: with `UNDEFINED` the Intel driver
+The image is created in `UNDEFINED` (Vulkan requires it for images with
+external memory) and wrapped with the vendored wgpu-hal's
+`texture_from_raw_foreign` naming `GENERAL` as its layout, so its first
+barrier is an ownership acquire from `VK_QUEUE_FAMILY_FOREIGN_EXT` instead of
+a plain transition from `UNDEFINED` (`docs/vendor-patches.md`). On ANV the
+queue family transfer is what keeps the aux state: an acquire whose old
+layout is `UNDEFINED` also passed the check, a transition without the
+transfer did not. With the Khronos validation layer the import and the
+barriers report no error (the only report is a SPIR-V layout error in one of
+GPUI's own shaders). Force: with `UNDEFINED` the Intel driver
 reinitialised the Y-tiled CCS aux state and each CCS buffer's first use showed
 black. Gate: `tests/first_frames.rs` reads back every outer frame from the
 app's start; LINEAR, Y-tiled and CCS show only Hyprland's own first black frame
@@ -131,6 +137,7 @@ Gate: `tests/resize.rs`.
 |---|---|---|
 | A texture created from a dma-buf stays valid after the client destroys the `wl_buffer`, because the app holds its own fd | showing a frame after `BufferRemoved` | not directly |
 | `on_submitted_work_done` registered after a submit fires only after that submission and every earlier one finished | release while sampled | `tests/first_frames.rs` (steady-state animation) |
+| Naming `GENERAL` as the layout of a dma-buf another API rendered into is what the driver expects for a foreign acquire (the convention of wlroots and others; the specification leaves it to the external producer) | first-use contents | `tests/first_frames.rs` CCS checks on ANV only |
 | An acquire from the foreign queue family on first use is enough; later frames that Hyprland renders into the same buffer need no further ownership transfer and no release barrier | correctness of tiled and CCS frames after the first | `tests/first_frames.rs` animation tests (3 s, every frame one of two colours) |
 | `unsafe` in `gpu.rs` (raw Vulkan image creation, memory import, `texture_from_raw_foreign`, `create_texture_from_hal`) and `signals.rs` (`libc::signal` with a handler that only stores an atomic) is sound | memory safety | review |
 | The vendored patches (`docs/vendor-patches.md`) are correct | as each row says | the check named in each row |

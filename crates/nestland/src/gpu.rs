@@ -11,7 +11,8 @@ use nestland_host::offer::Fourcc;
 
 const FORMAT: vk::Format = vk::Format::B8G8R8A8_UNORM;
 const USAGE: vk::ImageUsageFlags = vk::ImageUsageFlags::SAMPLED;
-const INITIAL_LAYOUT: vk::ImageLayout = vk::ImageLayout::PREINITIALIZED;
+const CREATED_LAYOUT: vk::ImageLayout = vk::ImageLayout::UNDEFINED;
+const FOREIGN_LAYOUT: vk::ImageLayout = vk::ImageLayout::GENERAL;
 
 pub fn check_adapter(info: &wgpu::AdapterInfo, render_node: &Path) -> Result<(), String> {
     if info.backend != wgpu::Backend::Vulkan {
@@ -188,7 +189,7 @@ pub fn import(device: &wgpu::Device, dmabuf: &DmabufDescription) -> Result<wgpu:
             .tiling(vk::ImageTiling::DRM_FORMAT_MODIFIER_EXT)
             .usage(USAGE)
             .sharing_mode(vk::SharingMode::EXCLUSIVE)
-            .initial_layout(INITIAL_LAYOUT)
+            .initial_layout(CREATED_LAYOUT)
             .push_next(&mut external)
             .push_next(&mut explicit);
         let image: vk::Image =
@@ -218,7 +219,7 @@ pub fn import(device: &wgpu::Device, dmabuf: &DmabufDescription) -> Result<wgpu:
                 &descriptor,
                 None,
                 wgpu::hal::vulkan::TextureMemory::Dedicated(memory),
-                INITIAL_LAYOUT,
+                FOREIGN_LAYOUT,
             )
         }
     };
