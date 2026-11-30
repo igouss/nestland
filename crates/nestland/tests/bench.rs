@@ -7,7 +7,7 @@ use nestland_host::Window;
 
 const WARM_UP: Duration = Duration::from_secs(3);
 const MEASURE: Duration = Duration::from_secs(8);
-const LOAD: &str = "foot --config=/dev/null sh -c 'while :; do printf \"\\033]11;#ff0000\\007\"; printf \"\\033]11;#0000ff\\007\"; done'";
+const LOAD: &str = "foot --config=/dev/null sh -c 'while :; do date +%N; done'";
 
 fn bench(modifier: &str) {
     let mut outer: Outer = Outer::start(&format!("bench-{modifier}"), 1280, 800);
@@ -30,7 +30,7 @@ fn bench(modifier: &str) {
         .skip(lines_before)
         .filter(|line: &&str| line.contains("stats"))
         .collect();
-    println!("bench {modifier}: outer_fps={outer_fps:.1}");
+    println!("\nbench {modifier}: outer_fps={outer_fps:.1}");
     for line in stats {
         println!("bench {modifier}: {line}");
     }
