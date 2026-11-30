@@ -144,3 +144,37 @@ fn each_tiling_has_its_drm_modifier() {
         [0, 0x0100_0000_0000_0001, 0x0100_0000_0000_0002, 0x0100_0000_0000_0004]
     );
 }
+
+#[test]
+fn the_largest_size_is_accepted() {
+    assert_eq!(run(&["--size", "16384x16384"]).size, Some((16384, 16384)));
+}
+
+#[test]
+fn a_height_over_the_maximum_is_refused() {
+    assert_eq!(
+        cli::parse(&args(&["--size", "600x16385"])),
+        Err(CliError::BadSize("600x16385".into()))
+    );
+}
+
+#[test]
+fn errors_say_what_was_wrong() {
+    assert_eq!(
+        [
+            CliError::MissingValue("--exec".into()),
+            CliError::BadSize("9".into()),
+            CliError::BadTiling("z".into()),
+            CliError::BadColour("q".into()),
+            CliError::Unknown("--x".into()),
+        ]
+        .map(|error: CliError| error.to_string()),
+        [
+            "--exec needs a value".to_owned(),
+            "--size wants WIDTHxHEIGHT, got \"9\"".to_owned(),
+            "--modifier wants one of linear, x-tiled, y-tiled, y-tiled-ccs, got \"z\"".to_owned(),
+            "--background wants RRGGBB, got \"q\"".to_owned(),
+            "unknown argument \"--x\"".to_owned(),
+        ]
+    );
+}

@@ -25,7 +25,8 @@ pub fn device_size(logical_width: f32, logical_height: f32, scale: f32) -> Optio
 #[must_use]
 pub fn to_output(local: (f32, f32), element: (f32, f32), output: DeviceSize) -> Option<(f64, f64)> {
     let axis = |position: f32, extent: f32, pixels: u32| -> Option<f64> {
-        (extent > 0.0 && (0.0..extent).contains(&position))
+        (0.0..extent)
+            .contains(&position)
             .then(|| f64::from(position) * f64::from(pixels) / f64::from(extent))
     };
     Some((

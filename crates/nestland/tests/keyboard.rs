@@ -255,3 +255,46 @@ fn removing_every_modifier_empties_the_set() {
 fn a_set_with_one_modifier_is_not_empty() {
     assert!(!ModifierSet::NONE.with(Modifier::Shift).is_empty());
 }
+
+#[test]
+fn adding_a_modifier_twice_keeps_it() {
+    assert!(
+        ModifierSet::NONE
+            .with(Modifier::Alt)
+            .with(Modifier::Alt)
+            .has(Modifier::Alt)
+    );
+}
+
+#[test]
+fn a_pressed_key_is_remembered() {
+    let mut forwarder: Forwarder = Forwarder::default();
+    forwarder.key(chord(), A, true, Held::default());
+    assert_eq!(forwarder.pressed(), &[A]);
+}
+
+#[test]
+fn a_released_key_is_forgotten() {
+    let mut forwarder: Forwarder = Forwarder::default();
+    forwarder.key(chord(), A, true, Held::default());
+    forwarder.key(chord(), G, true, Held::default());
+    forwarder.key(chord(), A, false, Held::default());
+    assert_eq!(forwarder.pressed(), &[G]);
+}
+
+#[test]
+fn chord_errors_say_what_was_wrong() {
+    assert_eq!(
+        [
+            ChordError::UnknownModifier("hyper".into()),
+            ChordError::UnknownKey("blah".into()),
+            ChordError::NeedsModifier,
+        ]
+        .map(|error: ChordError| error.to_string()),
+        [
+            "unknown modifier \"hyper\" (ctrl, alt, shift, super)".to_owned(),
+            "unknown key \"blah\"".to_owned(),
+            "the escape chord needs ctrl, alt or super".to_owned(),
+        ]
+    );
+}

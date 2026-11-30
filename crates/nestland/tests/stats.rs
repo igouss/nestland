@@ -70,3 +70,13 @@ fn a_summary_starts_a_new_window() {
     let _summary: Summary = window.summarise(1);
     assert_eq!(window.frames(), 0);
 }
+
+#[test]
+fn a_fraction_above_one_is_the_largest_sample() {
+    assert_eq!(stats::percentile(&[1, 2, 3], 1.5), 3);
+}
+
+#[test]
+fn a_negative_fraction_is_the_smallest_sample() {
+    assert_eq!(stats::percentile(&[1, 2, 3], -0.5), 1);
+}

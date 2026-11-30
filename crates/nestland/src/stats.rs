@@ -23,8 +23,8 @@ pub fn percentile(sorted: &[u64], fraction: f64) -> u64 {
         clippy::cast_possible_truncation,
         clippy::cast_sign_loss
     )]
-    let index: usize = ((sorted.len() - 1) as f64 * fraction).round() as usize;
-    sorted[index.min(sorted.len() - 1)]
+    let index: usize = ((sorted.len() - 1) as f64 * fraction.clamp(0.0, 1.0)).round() as usize;
+    sorted[index]
 }
 
 impl Window {
