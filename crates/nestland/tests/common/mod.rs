@@ -52,6 +52,7 @@ pub struct Outer {
     pub lifecycle: Vec<LifecycleEvent>,
     held: Option<BufferId>,
     watch: Option<Watch>,
+    apps: Vec<u32>,
 }
 
 pub struct Watch {
@@ -84,6 +85,7 @@ impl Outer {
             lifecycle: Vec::new(),
             held: None,
             watch: None,
+            apps: Vec::new(),
         };
         outer.pump_until("the outer session to run", START_TIMEOUT, |outer: &mut Outer| {
             outer.lifecycle.contains(&LifecycleEvent::Running)
@@ -157,6 +159,7 @@ impl Outer {
                 log: Some(self.dir.join("app.log")),
             })
             .expect("launch the app");
+        self.apps.push(pid);
         self.pump_until("the app window to map", APP_TIMEOUT, |outer: &mut Outer| {
             outer.window_of(pid).is_some()
         });
@@ -313,4 +316,27 @@ pub fn window_point(window: &Window, fx: f64, fy: f64) -> (u32, u32) {
 
 pub fn exists(path: &Path) -> bool {
     path.exists()
+}
+
+pub const APP_EXIT_TIMEOUT: Duration = Duration::from_secs(5);
+
+impl Outer {
+    pub fn terminate_app(&mut self, pid: u32) {
+        let target: i32 = i32::try_from(pid).expect("pid");
+        unsafe { libc::kill(target, libc::SIGTERM) };
+        let until: Instant = Instant::now() + APP_EXIT_TIMEOUT;
+        while alive(pid) && Instant::now() < until {
+            self.pump_for(STEP);
+        }
+    }
+}
+
+impl Drop for Outer {
+    fn drop(&mut self) {
+        for pid in std::mem::take(&mut self.apps) {
+            if alive(pid) {
+                self.terminate_app(pid);
+            }
+        }
+    }
 }

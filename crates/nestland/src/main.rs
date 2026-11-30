@@ -1,9 +1,10 @@
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Pixels, Size, TitlebarOptions, Window, WindowBounds, WindowHandle,
-    WindowOptions, px, size,
+    App, AppContext as _, AsyncApp, Bounds, Context, Entity, Pixels, Size, TitlebarOptions, Window, WindowBounds,
+    WindowHandle, WindowOptions, px, size,
 };
 use gpui_wgpu::WgpuContextHandle;
 use nestland::app::{self, Nest};
@@ -11,11 +12,13 @@ use nestland::cli::{self, Options, Parsed};
 use nestland::gpu;
 use nestland::keyboard::Chord;
 use nestland::settings::{self, Settings};
+use nestland::signals;
 use nestland_host::guard;
 use nestland_host::offer::DeviceId;
 
 const APP_ID: &str = "nestland";
 const DEFAULT_NEST: (u32, u32) = (1280, 800);
+const SIGNAL_POLL: Duration = Duration::from_millis(50);
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -47,6 +50,10 @@ fn main() -> ExitCode {
         render_node,
         device,
     };
+    if let Err(error) = signals::install() {
+        eprintln!("nestland: {error}");
+        return ExitCode::from(2);
+    }
     let mut pending: Option<Settings> = Some(settings);
     gpui_platform::application().run(move |cx: &mut App| {
         if let Some(settings) = pending.take() {
@@ -96,6 +103,7 @@ fn open(settings: Settings, cx: &mut App) {
             };
             let nest: Entity<Nest> = cx.new(|cx: &mut Context<Nest>| Nest::new(settings, chord, gpu, cx));
             nest.update(cx, |nest: &mut Nest, cx: &mut Context<Nest>| nest.attach(window, cx));
+            watch_signals(&nest, cx);
             let closing: Entity<Nest> = nest.clone();
             window.on_window_should_close(cx, move |_window: &mut Window, cx: &mut App| {
                 closing.update(cx, |nest: &mut Nest, cx| nest.close(cx));
@@ -109,4 +117,19 @@ fn open(settings: Settings, cx: &mut App) {
         cx.quit();
     }
     cx.on_window_closed(|cx: &mut App, _| cx.quit()).detach();
+}
+
+fn watch_signals(nest: &Entity<Nest>, cx: &mut App) {
+    let nest: Entity<Nest> = nest.clone();
+    cx.spawn(async move |cx: &mut AsyncApp| {
+        loop {
+            cx.background_executor().timer(SIGNAL_POLL).await;
+            if signals::requested() {
+                eprintln!("nestland: stopping on a signal");
+                nest.update(cx, |nest: &mut Nest, cx: &mut Context<Nest>| nest.close(cx));
+                break;
+            }
+        }
+    })
+    .detach();
 }

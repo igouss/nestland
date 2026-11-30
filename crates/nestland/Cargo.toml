@@ -17,6 +17,7 @@ nestland-host = { path = "../nestland-host" }
 
 [dev-dependencies]
 nestland-host = { path = "../nestland-host", features = ["readback"] }
+libc = "0.2"
 serde_json = "1"
 
 [lints]

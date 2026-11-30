@@ -54,3 +54,16 @@ fn without_a_close_the_app_keeps_running() {
     wait_exit(&mut outer, pid);
     assert!(common::alive(pid));
 }
+
+#[test]
+#[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
+fn terminating_the_app_leaves_no_process_behind() {
+    let (mut outer, pid, procs) = with_a_client("terminate");
+    outer.terminate_app(pid);
+    assert_eq!(
+        (common::alive(pid), common::still_alive(&procs)),
+        (false, Vec::new()),
+        "app log:\n{}",
+        outer.app_log()
+    );
+}
