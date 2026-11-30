@@ -6,7 +6,7 @@ use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::shell::xdg::ToplevelSurface;
 
 use super::Host;
-use crate::input::{Input, Key, ModifierKey, Modifiers, Pressed, Scroll, ScrollSource};
+use crate::input::{Input, Key, ModifierKey, Modifiers, Pressed, Scroll, ScrollSource, modifier_transitions};
 
 impl Host {
     pub(crate) fn input(&mut self, input: Input) {
@@ -23,30 +23,35 @@ impl Host {
 
     fn key(&mut self, key: Key) {
         let keyboard: KeyboardHandle<Host> = self.keyboard.clone();
-        let code: Keycode = Keycode::new(key.evdev_code + 8);
-        let state: KeyState = match key.pressed {
+        let state: ModifiersState = keyboard.modifier_state();
+        let active: Modifiers = [
+            (state.ctrl, ModifierKey::Ctrl),
+            (state.alt, ModifierKey::Alt),
+            (state.shift, ModifierKey::Shift),
+            (state.logo, ModifierKey::Logo),
+            (state.caps_lock, ModifierKey::CapsLock),
+            (state.num_lock, ModifierKey::NumLock),
+        ]
+        .iter()
+        .filter(|(on, _): &&(bool, ModifierKey)| *on)
+        .fold(Modifiers::NONE, |held: Modifiers, (_, key): &(bool, ModifierKey)| {
+            held.with(*key)
+        });
+        for (code, pressed) in modifier_transitions(active, key.modifiers) {
+            self.press(&keyboard, code, pressed);
+        }
+        self.press(&keyboard, key.evdev_code, key.pressed);
+    }
+
+    fn press(&mut self, keyboard: &KeyboardHandle<Host>, evdev_code: u32, pressed: Pressed) {
+        let code: Keycode = Keycode::new(evdev_code + 8);
+        let state: KeyState = match pressed {
             Pressed::Down => KeyState::Pressed,
             Pressed::Up => KeyState::Released,
         };
-        let ((), key_changed) = keyboard.input_intercept::<(), _>(self, code, state, |_, _, _| ());
-        let wanted: Modifiers = key.modifiers;
-        let mut modifiers: ModifiersState = keyboard.modifier_state();
-        modifiers.ctrl = wanted.contains(ModifierKey::Ctrl);
-        modifiers.alt = wanted.contains(ModifierKey::Alt);
-        modifiers.shift = wanted.contains(ModifierKey::Shift);
-        modifiers.logo = wanted.contains(ModifierKey::Logo);
-        modifiers.caps_lock = wanted.contains(ModifierKey::CapsLock);
-        modifiers.num_lock = wanted.contains(ModifierKey::NumLock);
-        let modifiers_changed: bool = keyboard.set_modifier_state(modifiers) != 0;
+        let ((), modifiers_changed) = keyboard.input_intercept::<(), _>(self, code, state, |_, _, _| ());
         let time: u32 = self.now_ms();
-        keyboard.input_forward(
-            self,
-            code,
-            state,
-            SERIAL_COUNTER.next_serial(),
-            time,
-            key_changed || modifiers_changed,
-        );
+        keyboard.input_forward(self, code, state, SERIAL_COUNTER.next_serial(), time, modifiers_changed);
     }
 
     fn motion(&mut self, x: f64, y: f64) {

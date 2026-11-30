@@ -3,7 +3,7 @@ set -eu
 out=$(mktemp -d "${TMPDIR:-/var/tmp}/nestland-pure.XXXXXX")
 trap 'rm -rf "$out"' EXIT
 status=0
-for module in lifecycle buffers offer geometry hyprland_config; do
+for module in lifecycle buffers offer geometry hyprland_config input; do
   source="crates/nestland-host/src/$module.rs"
   if grep -nE 'std::(fs|io|net|process|thread|os|env|time)|unsafe|extern crate' "$source"; then
     echo "$source: I/O or unsafe in the pure core"

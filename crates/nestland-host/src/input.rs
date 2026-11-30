@@ -46,6 +46,52 @@ impl Modifiers {
     }
 }
 
+impl ModifierKey {
+    pub const ALL: [ModifierKey; 6] = [
+        ModifierKey::Ctrl,
+        ModifierKey::Alt,
+        ModifierKey::Shift,
+        ModifierKey::Logo,
+        ModifierKey::CapsLock,
+        ModifierKey::NumLock,
+    ];
+
+    #[must_use]
+    pub const fn evdev_code(self) -> u32 {
+        match self {
+            ModifierKey::Ctrl => 29,
+            ModifierKey::Alt => 56,
+            ModifierKey::Shift => 42,
+            ModifierKey::Logo => 125,
+            ModifierKey::CapsLock => 58,
+            ModifierKey::NumLock => 69,
+        }
+    }
+
+    const fn locks(self) -> bool {
+        match self {
+            ModifierKey::CapsLock | ModifierKey::NumLock => true,
+            ModifierKey::Ctrl | ModifierKey::Alt | ModifierKey::Shift | ModifierKey::Logo => false,
+        }
+    }
+}
+
+#[must_use]
+pub fn modifier_transitions(active: Modifiers, wanted: Modifiers) -> Vec<(u32, Pressed)> {
+    ModifierKey::ALL
+        .iter()
+        .filter(|key: &&ModifierKey| active.contains(**key) != wanted.contains(**key))
+        .flat_map(|key: &ModifierKey| {
+            let code: u32 = key.evdev_code();
+            match (key.locks(), wanted.contains(*key)) {
+                (true, true | false) => vec![(code, Pressed::Down), (code, Pressed::Up)],
+                (false, true) => vec![(code, Pressed::Down)],
+                (false, false) => vec![(code, Pressed::Up)],
+            }
+        })
+        .collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Key {
     pub evdev_code: u32,
