@@ -109,7 +109,7 @@ use crate::linux::{
 };
 use gpui::{
     AnyWindowHandle, Bounds, Capslock, CursorStyle, DevicePixels, ExternalDragPayload,
-    FileDragPaths, FileDropEvent, ForegroundExecutor, GraphicalEnvironment, KeyDownEvent,
+    FileDragPaths, FileDropEvent, ForegroundExecutor, GraphicalEnvironment, KeyCodeEvent, KeyDownEvent,
     KeyUpEvent, Keystroke, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent,
     MouseExitEvent, MouseMoveEvent, MouseUpEvent, NavigationDirection, Pixels, PlatformDisplay,
     PlatformFrameSignal, PlatformInput, PlatformKeyboardLayout, PlatformWindow, Point, ScrollDelta,
@@ -2220,6 +2220,19 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for WaylandClientStatePtr {
                 let Some(focused_window) = focused_window else {
                     return;
                 };
+
+                let key_code_event = PlatformInput::KeyCode(KeyCodeEvent {
+                    code: key,
+                    pressed: key_state == wl_keyboard::KeyState::Pressed,
+                    modifiers: state.modifiers,
+                    capslock: state.capslock,
+                    num_lock: state.keymap_state.as_ref().is_some_and(|keymap_state| {
+                        keymap_state.mod_name_is_active(xkb::MOD_NAME_NUM, xkb::STATE_MODS_EFFECTIVE)
+                    }),
+                });
+                drop(state);
+                focused_window.handle_input(key_code_event);
+                state = client.borrow_mut();
 
                 let keymap_state = state.keymap_state.as_ref().unwrap();
                 let keycode = Keycode::from(key + MIN_KEYCODE);

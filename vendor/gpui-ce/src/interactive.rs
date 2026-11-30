@@ -106,6 +106,35 @@ impl Deref for ModifiersChangedEvent {
     }
 }
 
+/// A physical key went down or up, before any keymap translation, key repeat or IME.
+///
+/// Sent for every key, including modifier keys, before the [`KeyDownEvent`], [`KeyUpEvent`] or
+/// [`ModifiersChangedEvent`] the same key produces. Platforms that cannot report physical keys
+/// never send it. Register a listener with [`Window::on_key_event`](crate::Window::on_key_event)
+/// on the focus path; an application that forwards input to another compositor, a VM or a remote
+/// session needs it, because the translated events lose the physical key and the modifier keys.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeyCodeEvent {
+    /// The Linux evdev key code (the Wayland and X11 keycode minus 8).
+    pub code: u32,
+    /// Whether the key went down.
+    pub pressed: bool,
+    /// The modifier keys held before this key changed.
+    pub modifiers: Modifiers,
+    /// The Caps Lock state before this key changed.
+    pub capslock: Capslock,
+    /// The Num Lock state before this key changed.
+    pub num_lock: bool,
+}
+
+impl Sealed for KeyCodeEvent {}
+impl InputEvent for KeyCodeEvent {
+    fn to_platform_input(self) -> PlatformInput {
+        PlatformInput::KeyCode(self)
+    }
+}
+impl KeyEvent for KeyCodeEvent {}
+
 /// The lifecycle stage of a touch, scroll or pinch event.
 ///
 /// Based on the winit enum of the same name. A gesture reports `Started` when it
@@ -932,6 +961,8 @@ pub enum PlatformInput {
     KeyUp(KeyUpEvent),
     /// The modifier keys or Caps Lock changed. See [`ModifiersChangedEvent`].
     ModifiersChanged(ModifiersChangedEvent),
+    /// A physical key went down or up. See [`KeyCodeEvent`].
+    KeyCode(KeyCodeEvent),
     /// A mouse button was pressed. See [`MouseDownEvent`].
     MouseDown(MouseDownEvent),
     /// A mouse button was released. See [`MouseUpEvent`].
@@ -962,6 +993,7 @@ impl PlatformInput {
             PlatformInput::KeyDown { .. } => None,
             PlatformInput::KeyUp { .. } => None,
             PlatformInput::ModifiersChanged { .. } => None,
+            PlatformInput::KeyCode { .. } => None,
             PlatformInput::MouseDown(event) => Some(event),
             PlatformInput::MouseUp(event) => Some(event),
             PlatformInput::MouseMove(event) => Some(event),
@@ -981,6 +1013,7 @@ impl PlatformInput {
             PlatformInput::KeyDown(event) => Some(event),
             PlatformInput::KeyUp(event) => Some(event),
             PlatformInput::ModifiersChanged(event) => Some(event),
+            PlatformInput::KeyCode(event) => Some(event),
             PlatformInput::MouseDown(_) => None,
             PlatformInput::MouseUp(_) => None,
             PlatformInput::MouseMove(_) => None,
@@ -1003,6 +1036,7 @@ impl PlatformInput {
             PlatformInput::KeyDown(_) => "key_down",
             PlatformInput::KeyUp(_) => "key_up",
             PlatformInput::ModifiersChanged(_) => "modifiers_changed",
+            PlatformInput::KeyCode(_) => "key_code",
             PlatformInput::MouseDown(_) => "mouse_down",
             PlatformInput::MouseUp(_) => "mouse_up",
             PlatformInput::MousePressure(_) => "mouse_pressure",
