@@ -30,6 +30,8 @@ use crate::hyprland_config::{HyprlandConfig, XkbNames};
 use crate::lifecycle;
 use crate::process::{self, HyprlandLaunch, Scratch};
 
+const START_PING_INTERVAL: Duration = Duration::from_millis(100);
+
 use super::{CONFIG_FILE, Command, HOST_SOCKET, SessionConfig, StartError, Started};
 
 fn compositor_error(step: &'static str, detail: &dyn fmt::Display) -> StartError {
@@ -44,7 +46,6 @@ struct Wayland {
     display: Display<Host>,
     dmabuf_state: DmabufState,
     seat_state: SeatState<Host>,
-    seat: Seat<Host>,
     keyboard: KeyboardHandle<Host>,
     pointer: PointerHandle<Host>,
 }
@@ -82,7 +83,6 @@ fn wayland(config: &SessionConfig, formats: Vec<Format>) -> Result<Wayland, Star
         display,
         dmabuf_state,
         seat_state,
-        seat,
         keyboard,
         pointer,
     })
@@ -155,7 +155,6 @@ fn host(
         seat_state: wayland.seat_state,
         dmabuf_state: wayland.dmabuf_state,
         offer: config.offer.clone(),
-        _seat: wayland.seat,
         keyboard: wayland.keyboard,
         pointer: wayland.pointer,
         loop_handle: wayland.event_loop.handle(),
@@ -166,6 +165,7 @@ fn host(
         focused: true,
         toplevel: None,
         cursor_surface: None,
+        shell_clients: Vec::new(),
         buffer_ids: HashMap::new(),
         buffers: HashMap::new(),
         next_buffer: 0,
@@ -230,6 +230,15 @@ fn register(
         .insert_source(commands, |event, (), host: &mut Host| match event {
             channel::Event::Msg(command) => execute(host, command),
             channel::Event::Closed => host.lifecycle_input(lifecycle::Input::StopRequested),
+        })
+        .map_err(|e| e.error.to_string())?;
+    handle
+        .insert_source(Timer::from_duration(START_PING_INTERVAL), |_, (), host: &mut Host| {
+            if host.ping_while_starting() {
+                TimeoutAction::ToDuration(START_PING_INTERVAL)
+            } else {
+                TimeoutAction::Drop
+            }
         })
         .map_err(|e| e.error.to_string())?;
     handle

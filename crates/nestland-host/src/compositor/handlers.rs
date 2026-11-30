@@ -14,6 +14,7 @@ use smithay::wayland::compositor::{
     add_pre_commit_hook, with_states,
 };
 use smithay::wayland::dmabuf::{DmabufGlobal, DmabufHandler, DmabufState, ImportNotifier};
+use smithay::wayland::shell::xdg::ShellClient;
 use smithay::wayland::shell::xdg::{PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState};
 use smithay::wayland::shm::{ShmHandler, ShmState};
 use smithay::{delegate_compositor, delegate_dmabuf, delegate_seat, delegate_shm, delegate_xdg_shell};
@@ -105,6 +106,10 @@ impl SeatHandler for Host {
 impl XdgShellHandler for Host {
     fn xdg_shell_state(&mut self) -> &mut XdgShellState {
         &mut self.xdg_shell_state
+    }
+
+    fn new_client(&mut self, client: ShellClient) {
+        self.shell_clients.push(client);
     }
 
     fn new_toplevel(&mut self, surface: ToplevelSurface) {

@@ -3,9 +3,9 @@ use std::process::Child;
 use std::sync::mpsc::Sender;
 use std::time::Instant;
 
+use smithay::input::SeatState;
 use smithay::input::keyboard::KeyboardHandle;
 use smithay::input::pointer::PointerHandle;
-use smithay::input::{Seat, SeatState};
 use smithay::reexports::calloop::{LoopHandle, LoopSignal};
 use smithay::reexports::wayland_protocols::xdg::shell::server::xdg_toplevel;
 use smithay::reexports::wayland_server::DisplayHandle;
@@ -13,8 +13,10 @@ use smithay::reexports::wayland_server::backend::{ClientData, ClientId, Disconne
 use smithay::reexports::wayland_server::protocol::wl_buffer::WlBuffer;
 use smithay::reexports::wayland_server::protocol::wl_callback::WlCallback;
 use smithay::reexports::wayland_server::protocol::wl_surface::WlSurface;
+use smithay::utils::SERIAL_COUNTER;
 use smithay::wayland::compositor::{CompositorClientState, CompositorState};
 use smithay::wayland::dmabuf::DmabufState;
+use smithay::wayland::shell::xdg::ShellClient;
 use smithay::wayland::shell::xdg::{ToplevelSurface, XdgShellState};
 use smithay::wayland::shm::ShmState;
 
@@ -67,7 +69,6 @@ pub(crate) struct Host {
     pub seat_state: SeatState<Host>,
     pub dmabuf_state: DmabufState,
     pub offer: DmabufOffer,
-    pub _seat: Seat<Host>,
     pub keyboard: KeyboardHandle<Host>,
     pub pointer: PointerHandle<Host>,
     pub loop_handle: LoopHandle<'static, Host>,
@@ -78,6 +79,7 @@ pub(crate) struct Host {
     pub focused: bool,
     pub toplevel: Option<ToplevelSurface>,
     pub cursor_surface: Option<WlSurface>,
+    pub shell_clients: Vec<ShellClient>,
     pub buffer_ids: HashMap<ObjectId, BufferId>,
     pub buffers: HashMap<BufferId, WlBuffer>,
     pub next_buffer: u64,
@@ -151,6 +153,17 @@ impl Host {
         for callback in self.pending_callbacks.drain(..) {
             callback.done(time);
         }
+    }
+
+    pub(crate) fn ping_while_starting(&mut self) -> bool {
+        if self.lifecycle != lifecycle::State::Starting {
+            return false;
+        }
+        self.shell_clients.retain(|client: &ShellClient| client.alive());
+        for client in &self.shell_clients {
+            let _ = client.send_ping(SERIAL_COUNTER.next_serial());
+        }
+        true
     }
 
     pub(crate) fn resize(&mut self, size: OutputSize) {
