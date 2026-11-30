@@ -172,6 +172,16 @@ impl Host {
         true
     }
 
+    pub(crate) fn reconfigure_while_starting(&mut self) -> bool {
+        if self.lifecycle != lifecycle::State::Starting {
+            return false;
+        }
+        if let Some(toplevel) = &self.toplevel {
+            configure(toplevel, self.size);
+        }
+        true
+    }
+
     pub(crate) fn resize(&mut self, size: OutputSize) {
         self.size = size;
         if let Some(toplevel) = &self.toplevel {

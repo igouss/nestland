@@ -31,6 +31,7 @@ use crate::lifecycle;
 use crate::process::{self, HyprlandLaunch, Scratch};
 
 const START_PING_INTERVAL: Duration = Duration::from_millis(100);
+const START_RECONFIGURE_INTERVAL: Duration = Duration::from_secs(1);
 
 use super::{CONFIG_FILE, Command, HOST_SOCKET, SessionConfig, StartError, Started};
 
@@ -241,6 +242,18 @@ fn register(
                 TimeoutAction::Drop
             }
         })
+        .map_err(|e| e.error.to_string())?;
+    handle
+        .insert_source(
+            Timer::from_duration(START_RECONFIGURE_INTERVAL),
+            |_, (), host: &mut Host| {
+                if host.reconfigure_while_starting() {
+                    TimeoutAction::ToDuration(START_RECONFIGURE_INTERVAL)
+                } else {
+                    TimeoutAction::Drop
+                }
+            },
+        )
         .map_err(|e| e.error.to_string())?;
     handle
         .insert_source(Timer::from_duration(start_timeout), |_, (), host: &mut Host| {
