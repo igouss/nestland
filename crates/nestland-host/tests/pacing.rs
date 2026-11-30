@@ -48,3 +48,18 @@ fn presenting_every_frame_lets_the_nest_animate() {
     nest.pump_for(WINDOW);
     assert!(nest.frames.len() - before >= 20);
 }
+
+#[test]
+#[cfg_attr(nestland_skip_hardware, ignore = "needs a GPU and Hyprland")]
+fn hyprland_recommits_its_first_buffer_once_without_a_frame_callback() {
+    let mut nest: Nest = Nest::with_consumer(
+        common::config("first-recommit", 320, 200, Rgb::new(0, 0, 0), &[Modifier::LINEAR]),
+        Consumer::NeverPresent,
+    );
+    nest.wait_running();
+    nest.pump_for(WINDOW);
+    assert_eq!(
+        nest.frames.iter().map(|frame| frame.buffer).collect::<Vec<_>>(),
+        vec![nest.frames[0].buffer, nest.frames[0].buffer]
+    );
+}

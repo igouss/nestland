@@ -97,7 +97,7 @@ Force: the app must not sample a buffer Hyprland's GPU work is still
 writing. This is a trusted boundary (below); `examples/bench` shows its
 cost as `commit_to_ready_us`.
 
-## A sampled buffer is never re-rendered
+## A superseded buffer the consumer holds is never re-rendered
 
 The host holds every committed buffer the consumer has not released; the
 `buffers::Ledger` tracks the current buffer (sampled or done) and the
@@ -110,6 +110,13 @@ draining, and a release that empties the draining set answers a deferred
 presentation. With at most the current buffer held, Hyprland's next render
 goes to another buffer of its swapchain. Gates: `tests/buffers.rs`,
 `tests/held_buffers.rs`.
+
+Exception, not prevented: during start-up nested Hyprland commits its first
+buffer a second time, with full damage and without waiting for a frame
+callback, while that buffer is current and may be sampled. The guarantee
+above therefore holds from the second commit on, not for the first frame.
+Gate (characterisation): `tests/pacing.rs`
+`hyprland_recommits_its_first_buffer_once_without_a_frame_callback`.
 
 ## The nest's frame rate follows the consumer's
 
@@ -124,8 +131,9 @@ the host pings the xdg_wm_base client every 100 ms (otherwise aquamarine's
 queued output announcement may wait for its socket to become readable) and
 repeats the toplevel configure every second (otherwise a configure that
 arrived before Hyprland listened leaves the output without a mode). Both
-stop at the first frame. Gates: all end-to-end tests start sessions in
-parallel; a stress run of 432 parallel starts had no failure.
+stop at the first frame. Gate: `scripts/stress-start BATCHES PARALLEL`
+starts sessions in parallel and fails on any that does not run; with the
+repeated configure disabled it failed 74 of 240 starts, with it 0 of 240.
 
 ## The caller's modifier state is applied by key presses
 
