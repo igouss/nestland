@@ -45,7 +45,7 @@ pub struct Options {
     pub escape_chord: String,
 }
 
-pub const DEFAULT_TILINGS: [Tiling; 3] = [Tiling::Linear, Tiling::XTiled, Tiling::YTiled];
+pub const DEFAULT_TILINGS: [Tiling; 4] = Tiling::ALL;
 pub const DEFAULT_BACKGROUND: (u8, u8, u8) = (0x10, 0x10, 0x10);
 
 impl Default for Options {

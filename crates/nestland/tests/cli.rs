@@ -1,4 +1,4 @@
-use nestland::cli::{self, CliError, DEFAULT_BACKGROUND, DEFAULT_TILINGS, Options, Parsed, Tiling};
+use nestland::cli::{self, CliError, DEFAULT_BACKGROUND, Options, Parsed, Tiling};
 
 fn args(text: &[&str]) -> Vec<String> {
     text.iter().map(|arg: &&str| (*arg).to_owned()).collect()
@@ -18,7 +18,7 @@ fn no_arguments_give_the_defaults() {
         Options {
             size: None,
             exec: Vec::new(),
-            tilings: DEFAULT_TILINGS.to_vec(),
+            tilings: vec![Tiling::Linear, Tiling::XTiled, Tiling::YTiled, Tiling::YTiledCcs],
             background: DEFAULT_BACKGROUND,
             escape_chord: "ctrl+alt+g".into(),
         }
