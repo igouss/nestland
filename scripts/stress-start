@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+batches="${1:-8}"
+parallel="${2:-24}"
+cargo test --no-run -p nestland-host --test frames >&2 2>/dev/null
+binary=$(cargo test --no-run -p nestland-host --test frames --message-format=json 2>/dev/null |
+  jq -r 'select(.reason == "compiler-artifact" and .target.name == "frames" and .executable != null) | .executable')
+out=$(mktemp -d "${TMPDIR:-/var/tmp}/nestland-stress.XXXXXX")
+trap 'rm -rf "$out"' EXIT
+batch=0
+while [ "$batch" -lt "$batches" ]; do
+  i=0
+  while [ "$i" -lt "$parallel" ]; do
+    (cd crates/nestland-host && timeout 60 ../../scripts/guarded-run "$binary" the_background > "$out/$batch-$i" 2>&1 || true) &
+    i=$((i + 1))
+  done
+  wait
+  batch=$((batch + 1))
+done
+total=$(find "$out" -type f | wc -l)
+failed=$(grep -L "test result: ok. 1 passed" "$out"/* | wc -l)
+echo "failed $failed of $total parallel starts"
+[ "$failed" -eq 0 ]

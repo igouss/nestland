@@ -17,7 +17,8 @@ comes next.
 - A GPU whose render node supports dma-buf export (tested on an Intel iGPU).
 - For the tests: `foot` (the test client), `hyprctl`, `unshare` from
   util-linux with unprivileged user namespaces, and `catatonit`.
-- A nightly Rust toolchain recent enough for edition 2024.
+- A Rust toolchain with edition 2024 and let-chains (1.88 or later); only a
+  nightly toolchain has been tried.
 
 ## Running the tests
 
