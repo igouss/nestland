@@ -46,7 +46,10 @@ pub fn offer_of(modifiers: &[Modifier]) -> DmabufOffer {
 }
 
 pub fn test_dir(name: &str) -> PathBuf {
-    let dir: PathBuf = PathBuf::from("/var/tmp").join(format!("nestland-test-{}-{name}", std::process::id()));
+    let stamp: u128 = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since: Duration| since.as_nanos());
+    let dir: PathBuf = PathBuf::from("/var/tmp").join(format!("nestland-test-{stamp}-{name}"));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("test dir");
     dir
