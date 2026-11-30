@@ -321,6 +321,7 @@ mod tests {
                     bounds: bounds(4.0),
                 },
                 source,
+                opaque: false,
             });
         }
         scene.finish();

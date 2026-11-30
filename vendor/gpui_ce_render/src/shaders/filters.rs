@@ -10,7 +10,7 @@ pub mod surface {
         pub content_mask: ContentMask,
         pub color_format: SurfaceColorFormat,
         pub opacity: f32,
-        pub padding0: u32,
+        pub opaque: u32,
         pub padding1: u32,
         pub padding2: u32,
         pub padding3: u32,
@@ -74,13 +74,18 @@ pub mod surface {
         if locals.color_format == SurfaceColorFormat::Yuv {
             return sample_yuv_surface(input.texture_position) * locals.opacity * fade;
         }
-        texture_sample_level(
+        let sampled = texture_sample_level(
             SURFACE_TEXTURE,
             SURFACE_SAMPLER,
             input.texture_position,
             0.0,
-        ) * locals.opacity
-            * fade
+        );
+        let color = select(
+            sampled,
+            vec4f(sampled.x, sampled.y, sampled.z, 1.0),
+            locals.opaque != 0,
+        );
+        color * locals.opacity * fade
     }
 }
 

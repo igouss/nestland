@@ -205,7 +205,7 @@ pub const RENDER_BUFFER_LAYOUTS: &[gpui::SceneBufferLayout] = &[
         content_mask,
         color_format,
         opacity,
-        padding0,
+        opaque,
         padding1,
         padding2,
         padding3,

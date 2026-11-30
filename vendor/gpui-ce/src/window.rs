@@ -6563,6 +6563,16 @@ impl Window {
         bounds: Bounds<Pixels>,
         source: impl Into<crate::SurfaceSource>,
     ) {
+        self.paint_surface_with(bounds, source, crate::SurfaceOptions::default());
+    }
+
+    /// Paints a surface like [`Window::paint_surface`], with the given [`crate::SurfaceOptions`].
+    pub fn paint_surface_with(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        source: impl Into<crate::SurfaceSource>,
+        options: crate::SurfaceOptions,
+    ) {
         self.invalidator.debug_assert_paint();
 
         let bounds = self.snap_bounds(bounds);
@@ -6572,6 +6582,7 @@ impl Window {
             bounds,
             content_mask,
             source: source.into(),
+            opaque: options.opaque,
         });
     }
 

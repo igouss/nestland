@@ -133,7 +133,7 @@ impl WgpuRenderer {
             content_mask: surface.content_mask.into(),
             color_format,
             opacity: 1.0,
-            padding0: 0,
+            opaque: u32::from(surface.opaque),
             padding1: 0,
             padding2: 0,
             padding3: 0,

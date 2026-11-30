@@ -1548,6 +1548,9 @@ pub struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     /// Where the pixels come from.
     pub source: crate::SurfaceSource,
+    /// Draw the source fully opaque, ignoring its alpha channel. Set it for formats whose
+    /// fourth channel is padding, such as DRM `XRGB8888`, whose padding byte is undefined.
+    pub opaque: bool,
 }
 
 impl From<PaintSurface> for Primitive {
@@ -2028,6 +2031,7 @@ mod tests {
             bounds: full_bounds(),
             content_mask: mask(),
             source: SurfaceSource::Unsupported(Size::default()),
+            opaque: false,
         }
     }
 

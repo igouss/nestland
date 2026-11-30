@@ -112,6 +112,13 @@ impl From<crate::ScreenCaptureFrame> for SurfaceSource {
     }
 }
 
+/// How [`crate::Window::paint_surface_with`] draws a surface.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SurfaceOptions {
+    /// Draw the source fully opaque, ignoring its alpha channel, as for `XRGB8888` frames.
+    pub opaque: bool,
+}
+
 /// An element that shows a platform video or capture frame, such as a camera feed.
 ///
 /// Create one with [`surface`]. The frame is scaled into the element's bounds with [`ObjectFit`],
@@ -119,6 +126,7 @@ impl From<crate::ScreenCaptureFrame> for SurfaceSource {
 pub struct Surface {
     source: SurfaceSource,
     object_fit: ObjectFit,
+    opaque: bool,
     style: StyleRefinement,
 }
 
@@ -131,6 +139,7 @@ pub fn surface(source: impl Into<SurfaceSource>) -> Surface {
     Surface {
         source: source.into(),
         object_fit: ObjectFit::Contain,
+        opaque: false,
         style: Default::default(),
     }
 }
@@ -139,6 +148,13 @@ impl Surface {
     /// Sets how the frame is scaled to the element's bounds.
     pub fn object_fit(mut self, object_fit: ObjectFit) -> Self {
         self.object_fit = object_fit;
+        self
+    }
+
+    /// Draws the frame fully opaque, ignoring its alpha channel. Use it for formats whose fourth
+    /// channel is padding, such as DRM `XRGB8888`.
+    pub fn opaque(mut self, opaque: bool) -> Self {
+        self.opaque = opaque;
         self
     }
 }
@@ -198,7 +214,13 @@ impl Element for Surface {
         let mut style = Style::default();
         style.refine(&self.style);
         _window.with_element_opacity(style.opacity, |window| {
-            window.paint_surface(new_bounds, self.source.clone());
+            window.paint_surface_with(
+                new_bounds,
+                self.source.clone(),
+                SurfaceOptions {
+                    opaque: self.opaque,
+                },
+            );
         });
     }
 }
