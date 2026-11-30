@@ -1,0 +1,37 @@
+#!/usr/bin/perl
+use strict;
+use warnings;
+use File::Find;
+
+my @files;
+find(sub { push @files, $File::Find::name if -f $_ && /\.rs$/ }, grep { -d } @ARGV);
+push @files, grep { -f } @ARGV;
+my @shell = grep { !/\.rs$/ } @files;
+@files = grep { /\.rs$/ } @files;
+my $found = 0;
+for my $path (@files) {
+    open(my $fh, '<', $path) or die "$path: $!";
+    while (my $line = <$fh>) {
+        my $code = $line;
+        $code =~ s/b?'(?:[^'\\]|\\.)'//g;
+        $code =~ s/r(#*)".*?"\1//g;
+        $code =~ s/b?"(?:[^"\\]|\\.)*"//g;
+        if ($code =~ m{//|/\*}) {
+            print "$path:$.: $line";
+            $found = 1;
+        }
+    }
+    close($fh);
+}
+for my $path (@shell) {
+    open(my $fh, '<', $path) or die "$path: $!";
+    while (my $line = <$fh>) {
+        next if $. == 1 && $line =~ /^#!/;
+        if ($line =~ /^\s*#/) {
+            print "$path:$.: $line";
+            $found = 1;
+        }
+    }
+    close($fh);
+}
+exit $found;

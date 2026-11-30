@@ -1,0 +1,40 @@
+hl.monitor({
+    output   = "",
+    mode     = "preferred",
+    position = "0x0",
+    scale    = @SCALE@,
+})
+
+hl.config({
+    input = {
+        kb_rules     = @KB_RULES@,
+        kb_model     = @KB_MODEL@,
+        kb_layout    = @KB_LAYOUT@,
+        kb_variant   = @KB_VARIANT@,
+        kb_options   = @KB_OPTIONS@,
+        repeat_rate  = @REPEAT_RATE@,
+        repeat_delay = @REPEAT_DELAY@,
+    },
+    misc = {
+        background_color         = "rgb(@BACKGROUND@)",
+        disable_hyprland_logo    = true,
+        disable_splash_rendering = true,
+        force_default_wallpaper  = 0,
+        disable_watchdog_warning = true,
+        disable_autoreload       = true,
+    },
+    animations = {
+        enabled = false,
+    },
+    xwayland = {
+        enabled = false,
+    },
+    ecosystem = {
+        no_update_news  = true,
+        no_donation_nag = true,
+    },
+    debug = {
+        disable_logs       = false,
+        enable_stdout_logs = true,
+    },
+})
