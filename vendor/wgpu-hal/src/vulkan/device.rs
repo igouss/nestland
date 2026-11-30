@@ -16,6 +16,19 @@ use super::{conv, RawTlasInstance};
 use crate::TlasInstance;
 
 impl super::DeviceShared {
+    /// The queue family that owns memory written outside Vulkan, such as a dma-buf another
+    /// process rendered into.
+    pub(super) fn foreign_queue_family(&self) -> u32 {
+        if self
+            .enabled_extensions
+            .contains(&ext::queue_family_foreign::NAME)
+        {
+            vk::QUEUE_FAMILY_FOREIGN_EXT
+        } else {
+            vk::QUEUE_FAMILY_EXTERNAL
+        }
+    }
+
     /// Set the name of `object` to `name`.
     ///
     /// If `name` contains an interior null byte, then the name set will be truncated to that byte.
@@ -424,7 +437,33 @@ impl super::Device {
             format: desc.format,
             copy_size: desc.copy_extent(),
             identity,
+            foreign_acquire: Mutex::new(None),
         }
+    }
+
+    /// Wraps an image whose memory was written outside this device's queues, such as an imported
+    /// dma-buf, so its contents survive the first use.
+    ///
+    /// A texture from [`Self::texture_from_raw`] starts in `UNDEFINED`, which lets the driver
+    /// discard the image's contents and compression state on its first barrier. The first barrier
+    /// of this texture instead acquires it from `VK_QUEUE_FAMILY_FOREIGN_EXT` (or
+    /// `VK_QUEUE_FAMILY_EXTERNAL` when `VK_EXT_queue_family_foreign` is not enabled), starting
+    /// from `current_layout`.
+    ///
+    /// # Safety
+    /// - Everything [`Self::texture_from_raw`] requires.
+    /// - `vk_image` must be in `current_layout` and owned by no queue of this device.
+    pub unsafe fn texture_from_raw_foreign(
+        &self,
+        vk_image: vk::Image,
+        desc: &crate::TextureDescriptor,
+        drop_callback: Option<crate::DropCallback>,
+        memory: super::TextureMemory,
+        current_layout: vk::ImageLayout,
+    ) -> super::Texture {
+        let texture = unsafe { self.texture_from_raw(vk_image, desc, drop_callback, memory) };
+        *texture.foreign_acquire.lock() = Some(current_layout);
+        texture
     }
 
     fn find_memory_type_index(

@@ -728,6 +728,10 @@ pub struct Texture {
     format: wgt::TextureFormat,
     copy_size: crate::CopyExtent,
     identity: ResourceIdentity<vk::Image>,
+    /// For a texture made with [`Device::texture_from_raw_foreign`], the layout its image is in
+    /// until its first barrier acquires it from the foreign queue family. `None` afterwards and
+    /// for every other texture.
+    foreign_acquire: Mutex<Option<vk::ImageLayout>>,
 
     // The `drop_guard` field must be the last field of this struct so it is dropped last.
     // Do not add new fields after it.

@@ -253,15 +253,29 @@ impl crate::CommandEncoder for super::CommandEncoder {
             let dst_layout = conv::derive_image_layout(bar.usage.to, bar.texture.format);
             dst_stages |= dst_stage;
 
-            vk_barriers.push(
-                vk::ImageMemoryBarrier::default()
-                    .image(bar.texture.raw)
-                    .subresource_range(range)
-                    .src_access_mask(src_access)
-                    .dst_access_mask(dst_access)
-                    .old_layout(src_layout)
-                    .new_layout(dst_layout),
-            );
+            let foreign_layout = if bar.usage.from == wgt::TextureUses::UNINITIALIZED {
+                bar.texture.foreign_acquire.lock().take()
+            } else {
+                None
+            };
+            let barrier = vk::ImageMemoryBarrier::default()
+                .image(bar.texture.raw)
+                .subresource_range(range)
+                .src_access_mask(src_access)
+                .dst_access_mask(dst_access)
+                .old_layout(src_layout)
+                .new_layout(dst_layout);
+            // An image written outside this device keeps its contents only if the first barrier
+            // acquires it from the foreign queue family instead of starting from `UNDEFINED`.
+            let barrier = match foreign_layout {
+                Some(layout) => barrier
+                    .old_layout(layout)
+                    .src_access_mask(vk::AccessFlags::empty())
+                    .src_queue_family_index(self.device.foreign_queue_family())
+                    .dst_queue_family_index(self.device.family_index),
+                None => barrier,
+            };
+            vk_barriers.push(barrier);
         }
 
         if !vk_barriers.is_empty() {
