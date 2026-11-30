@@ -4392,6 +4392,11 @@ pub enum CursorStyle {
     #[default]
     Arrow,
 
+    /// No cursor, for an element that draws its own,
+    /// corresponds to the CSS cursor value `none`.
+    /// Hides the pointer on Wayland; other platforms show the default cursor.
+    None,
+
     /// A text input cursor
     /// corresponds to the CSS cursor value `text`
     IBeam,
