@@ -122,7 +122,7 @@ pub fn key_code(name: &str) -> Option<u32> {
     if let Some((_, code)) = NAMED_KEYS.iter().find(|(key, _): &&(&str, u32)| *key == name) {
         return Some(*code);
     }
-    let mut chars = name.chars();
+    let mut chars: std::str::Chars<'_> = name.chars();
     match (chars.next(), chars.next()) {
         (Some(letter), None) if letter.is_ascii_lowercase() => {
             LETTER_ROWS.iter().find_map(|(row, first): &(&str, u32)| {

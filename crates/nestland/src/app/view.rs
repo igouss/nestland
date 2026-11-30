@@ -3,10 +3,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, Corners, CursorStyle, DevicePixels, DispatchPhase, Edges, Entity, FocusHandle,
-    InteractiveElement as _, IntoElement, KeyCodeEvent, KeyDownEvent, MouseButton, MouseDownEvent, MouseExitEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, ScrollWheelEvent, Size, Styled as _,
-    SurfaceOptions, SurfaceSource, Window, canvas, div, point, px, rgb, size,
+    App, Bounds, ContentMask, Context, Corners, CursorStyle, DevicePixels, DispatchPhase, Div, Edges, Entity,
+    FocusHandle, InteractiveElement as _, IntoElement, KeyCodeEvent, KeyDownEvent, MouseButton, MouseDownEvent,
+    MouseExitEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, ScrollWheelEvent, Size, Stateful,
+    Styled as _, SurfaceOptions, SurfaceSource, Window, canvas, div, point, px, rgb, size,
 };
 use gpui_wgpu::wgpu;
 use nestland_host::buffers::BufferId;
@@ -120,7 +120,7 @@ impl Nest {
         });
     }
 
-    fn toolbar(&self, window: &Window, cx: &mut Context<Nest>) -> impl IntoElement {
+    fn toolbar(&self, window: &Window, cx: &mut Context<Nest>) -> Div {
         let entry_focused: bool = self.entry_focus.is_focused(window);
         let entity: Entity<Nest> = cx.entity();
         let caret: &str = if entry_focused { "|" } else { "" };
@@ -172,7 +172,7 @@ impl Render for Nest {
         let keys: Entity<Nest> = cx.entity();
         let exits: Entity<Nest> = cx.entity();
         let focus: FocusHandle = self.surface_focus.clone();
-        let mut nest = div()
+        let mut nest: Stateful<Div> = div()
             .id("nest")
             .flex_1()
             .relative()
@@ -206,7 +206,7 @@ impl Render for Nest {
                     }),
                 );
         }
-        let toolbar = self.toolbar(window, cx);
+        let toolbar: Div = self.toolbar(window, cx);
         div()
             .size_full()
             .flex()
