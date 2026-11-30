@@ -153,10 +153,14 @@ impl Outer {
     }
 
     pub fn launch_app(&mut self, args: &[&str]) -> (u32, Window) {
+        self.launch_program(env!("CARGO_BIN_EXE_nestland"), args)
+    }
+
+    pub fn launch_program(&mut self, program: &str, args: &[&str]) -> (u32, Window) {
         let pid: u32 = self
             .session
             .launch(ClientCommand {
-                program: env!("CARGO_BIN_EXE_nestland").into(),
+                program: program.into(),
                 args: args.iter().map(|arg: &&str| std::ffi::OsString::from(*arg)).collect(),
                 log: Some(self.dir.join("app.log")),
             })

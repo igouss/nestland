@@ -11,3 +11,4 @@ pub mod pointer;
 pub mod presentation;
 pub mod settings;
 pub mod signals;
+pub mod stats;

@@ -22,12 +22,15 @@ use crate::keyboard::{Chord, Forwarder};
 use crate::phase::{self, EndReason, Phase};
 use crate::presentation::{self, Screen};
 use crate::settings::{self, Settings};
+use crate::stats;
 
 mod input;
 mod view;
 
 pub const CHROME: u32 = 0x2a_1f_3d;
 pub const TOOLBAR_HEIGHT: f32 = 36.0;
+pub const STATS_VARIABLE: &str = "NESTLAND_STATS";
+const STATS_INTERVAL: Duration = Duration::from_secs(2);
 
 struct NestCursor {
     texture: Arc<wgpu::Texture>,
@@ -73,7 +76,14 @@ pub struct Nest {
     entry: String,
     pointer: Option<(f64, f64)>,
     cursor: CursorShape,
+    stats: Option<Measuring>,
     subscriptions: Vec<Subscription>,
+}
+
+struct Measuring {
+    since: Instant,
+    window: stats::Window,
+    pending: HashMap<BufferId, (Instant, Instant)>,
 }
 
 impl Nest {
@@ -87,6 +97,11 @@ impl Nest {
             entry: String::new(),
             pointer: None,
             cursor: CursorShape::Platform,
+            stats: std::env::var_os(STATS_VARIABLE).map(|_| Measuring {
+                since: Instant::now(),
+                window: stats::Window::default(),
+                pending: HashMap::new(),
+            }),
             subscriptions: Vec::new(),
             settings,
             gpu,
@@ -308,6 +323,11 @@ impl Nest {
     }
 
     fn on_frame(&mut self, frame: &Frame, cx: &mut Context<Nest>) {
+        if let Some(measuring) = self.stats.as_mut() {
+            measuring
+                .pending
+                .insert(frame.buffer, (frame.committed_at, frame.ready_at));
+        }
         if !self.imported.contains_key(&frame.buffer) {
             self.send(ToHost::Release(frame.buffer));
             self.send(ToHost::Presented);
@@ -344,7 +364,34 @@ impl Nest {
         }
     }
 
+    fn measure_painted(&mut self, id: BufferId) {
+        let Some(measuring) = self.stats.as_mut() else {
+            return;
+        };
+        if let Some((committed, ready)) = measuring.pending.remove(&id) {
+            let micros = |duration: Duration| -> u64 { u64::try_from(duration.as_micros()).unwrap_or(u64::MAX) };
+            measuring
+                .window
+                .painted(micros(ready - committed), micros(ready.elapsed()));
+        }
+        let elapsed: Duration = measuring.since.elapsed();
+        if elapsed >= STATS_INTERVAL {
+            let summary: stats::Summary = measuring
+                .window
+                .summarise(u64::try_from(elapsed.as_micros()).unwrap_or(u64::MAX));
+            measuring.since = Instant::now();
+            eprintln!(
+                "nestland: stats fps={:.1} ready_to_painted_p50_us={} ready_to_painted_p90_us={} commit_to_ready_p50_us={}",
+                summary.fps,
+                summary.ready_to_painted_p50_us,
+                summary.ready_to_painted_p90_us,
+                summary.commit_to_ready_p50_us
+            );
+        }
+    }
+
     fn painted(&mut self, id: BufferId, cx: &mut Context<Nest>) {
+        self.measure_painted(id);
         if self.painting == Some(id) {
             self.painting = None;
         }
