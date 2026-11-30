@@ -20,6 +20,7 @@ missing_errors_doc = "allow"
 missing_panics_doc = "allow"
 
 [patch.crates-io]
+gpui_ce_render = { path = "vendor/gpui_ce_render" }
 gpui_ce_linux = { path = "vendor/gpui_ce_linux" }
 gpui-ce = { path = "vendor/gpui-ce" }
 wgpu-hal = { path = "vendor/wgpu-hal" }
