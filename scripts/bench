@@ -1,0 +1,22 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+runs="${1:-3}"
+[ "$#" -gt 0 ] && shift
+target="${CARGO_TARGET_DIR:-target}"
+cargo build --release --example bench >&2
+for _ in $(seq "$runs"); do
+  scripts/guarded-run "$target/release/examples/bench" "$@"
+done | jq -s '
+  def median(f): map(f) | map(select(. != null)) | sort | if length == 0 then null else .[length / 2 | floor] end;
+  {
+    runs: length,
+    fps: median(.fps),
+    host_cpu_us_per_frame: median(.host_cpu_us_per_frame),
+    commit_to_ready_p50_us: median(.commit_to_ready_us.p50),
+    commit_to_ready_p95_us: median(.commit_to_ready_us.p95),
+    ready_to_consumer_p50_us: median(.ready_to_consumer_us.p50),
+    present_to_commit_p50_us: median(.present_to_commit_us.p50),
+    input_to_commit_p50_us: median(.input_to_commit_us.p50),
+    startup_ms: median(.startup_ms)
+  }'
