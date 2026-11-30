@@ -12,7 +12,7 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::time::{Duration, Instant};
 
 use nestland_host::buffers::BufferId;
-use nestland_host::event::{DmabufDescription, Event, Frame};
+use nestland_host::event::{Cursor, DmabufDescription, Event, Frame};
 use nestland_host::geometry::OutputSize;
 use nestland_host::hyprland_config::Rgb;
 use nestland_host::input::Input;
@@ -53,6 +53,7 @@ pub struct Outer {
     held: Option<BufferId>,
     watch: Option<Watch>,
     apps: Vec<u32>,
+    pub cursors: Vec<String>,
 }
 
 pub struct Watch {
@@ -86,6 +87,7 @@ impl Outer {
             held: None,
             watch: None,
             apps: Vec::new(),
+            cursors: Vec::new(),
         };
         outer.pump_until("the outer session to run", START_TIMEOUT, |outer: &mut Outer| {
             outer.lifecycle.contains(&LifecycleEvent::Running)
@@ -118,7 +120,7 @@ impl Outer {
             Event::BufferRemoved(id) => {
                 self.buffers.remove(&id);
             }
-            Event::Cursor(_) => {}
+            Event::Cursor(cursor) => self.cursors.push(cursor_kind(&cursor)),
         }
     }
 
@@ -299,6 +301,15 @@ pub fn still_alive(procs: &[Proc]) -> Vec<Proc> {
 
 pub fn alive(pid: u32) -> bool {
     i32::try_from(pid).ok().and_then(read_proc).is_some()
+}
+
+fn cursor_kind(cursor: &Cursor) -> String {
+    match cursor {
+        Cursor::Hidden => "hidden".to_owned(),
+        Cursor::Named(name) => format!("named {name}"),
+        Cursor::Image(_) => "image".to_owned(),
+        Cursor::Buffer(_) => "buffer".to_owned(),
+    }
 }
 
 pub fn window_point(window: &Window, fx: f64, fy: f64) -> (u32, u32) {

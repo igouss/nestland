@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
-    App, Bounds, ContentMask, Context, Corners, DevicePixels, DispatchPhase, Edges, Entity, FocusHandle,
+    App, Bounds, ContentMask, Context, Corners, CursorStyle, DevicePixels, DispatchPhase, Edges, Entity, FocusHandle,
     InteractiveElement as _, IntoElement, KeyCodeEvent, KeyDownEvent, MouseButton, MouseDownEvent, MouseExitEvent,
     MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Render, ScrollWheelEvent, Size, Styled as _,
     SurfaceOptions, SurfaceSource, Window, canvas, div, point, px, rgb, size,
@@ -11,7 +11,7 @@ use gpui::{
 use gpui_wgpu::wgpu;
 use nestland_host::buffers::BufferId;
 
-use super::{Area, CHROME, Imported, Nest, TOOLBAR_HEIGHT};
+use super::{Area, CHROME, CursorShape, Imported, Nest, TOOLBAR_HEIGHT};
 use crate::presentation::Screen;
 
 const TEXT: u32 = 0xd8_d0_e8;
@@ -22,8 +22,39 @@ pub const NEST_CORNER_RADIUS: f32 = 8.0;
 const BUTTONS: [MouseButton; 3] = [MouseButton::Left, MouseButton::Right, MouseButton::Middle];
 
 type Shown = Option<(Arc<wgpu::Texture>, (u32, u32))>;
+type Overlay = Option<(Arc<wgpu::Texture>, (u32, u32), (f64, f64))>;
 
-fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, window: &mut Window) {
+fn device_size(width: u32, height: u32) -> Size<DevicePixels> {
+    size(
+        DevicePixels(i32::try_from(width).unwrap_or(i32::MAX)),
+        DevicePixels(i32::try_from(height).unwrap_or(i32::MAX)),
+    )
+}
+
+fn paint_cursor(bounds: Bounds<Pixels>, overlay: Overlay, window: &mut Window) {
+    let Some((texture, (width, height), (x, y))) = overlay else {
+        return;
+    };
+    let scale: f32 = window.scale_factor();
+    #[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
+    let target: Bounds<Pixels> = Bounds {
+        origin: point(
+            bounds.origin.x + px(x as f32 / scale),
+            bounds.origin.y + px(y as f32 / scale),
+        ),
+        size: size(px(width as f32 / scale), px(height as f32 / scale)),
+    };
+    window.paint_surface_with(
+        target,
+        SurfaceSource::Texture {
+            texture,
+            size: device_size(width, height),
+        },
+        SurfaceOptions::default(),
+    );
+}
+
+fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, overlay: Overlay, window: &mut Window) {
     let Some((texture, (width, height))) = shown else {
         return;
     };
@@ -44,21 +75,37 @@ fn paint_nest(bounds: Bounds<Pixels>, shown: Shown, window: &mut Window) {
                 target,
                 SurfaceSource::Texture {
                     texture,
-                    size: size(
-                        DevicePixels(i32::try_from(width).unwrap_or(i32::MAX)),
-                        DevicePixels(i32::try_from(height).unwrap_or(i32::MAX)),
-                    ),
+                    size: device_size(width, height),
                 },
                 SurfaceOptions {
                     opaque: OPAQUE,
                     corner_radii: Corners::all(px(NEST_CORNER_RADIUS)),
                 },
             );
+            paint_cursor(bounds, overlay, window);
         },
     );
 }
 
 impl Nest {
+    fn overlay(&self) -> Overlay {
+        match (&self.cursor, self.pointer) {
+            (CursorShape::Drawn(cursor), Some((x, y))) => Some((
+                cursor.texture.clone(),
+                cursor.size,
+                (x - f64::from(cursor.hotspot.0), y - f64::from(cursor.hotspot.1)),
+            )),
+            (CursorShape::Drawn(_) | CursorShape::Platform | CursorShape::Hidden, _) => None,
+        }
+    }
+
+    fn cursor_style(&self) -> CursorStyle {
+        match self.cursor {
+            CursorShape::Platform => CursorStyle::Arrow,
+            CursorShape::Hidden | CursorShape::Drawn(_) => CursorStyle::None,
+        }
+    }
+
     fn schedule_painted(&mut self, window: &mut Window, cx: &mut Context<Nest>) {
         let Screen::Pending { next, .. } = self.screen else {
             return;
@@ -118,6 +165,8 @@ impl Render for Nest {
         let shown: Shown = self
             .shown()
             .map(|(_, imported): (BufferId, &Imported)| (imported.texture.clone(), imported.size));
+        let overlay: Overlay = self.overlay();
+        let cursor_style: CursorStyle = self.cursor_style();
         let area: Rc<Cell<Option<Area>>> = self.area.clone();
         let entity: Entity<Nest> = cx.entity();
         let keys: Entity<Nest> = cx.entity();
@@ -127,9 +176,10 @@ impl Render for Nest {
             .id("nest")
             .flex_1()
             .relative()
+            .cursor(cursor_style)
             .on_mouse_move(
-                cx.listener(|nest: &mut Nest, event: &MouseMoveEvent, _window: &mut Window, _cx| {
-                    nest.pointer_moved(event.position);
+                cx.listener(|nest: &mut Nest, event: &MouseMoveEvent, _window: &mut Window, cx| {
+                    nest.pointer_moved(event.position, cx);
                 }),
             )
             .on_scroll_wheel(
@@ -144,7 +194,7 @@ impl Render for Nest {
                     cx.listener(
                         move |nest: &mut Nest, event: &MouseDownEvent, window: &mut Window, cx| {
                             window.focus(&nest.surface_focus, cx);
-                            nest.pointer_moved(event.position);
+                            nest.pointer_moved(event.position, cx);
                             nest.pointer_button(mouse_button, true);
                         },
                     ),
@@ -197,7 +247,7 @@ impl Render for Nest {
                                     exits.update(cx, |nest: &mut Nest, _cx: &mut Context<Nest>| nest.pointer_left());
                                 },
                             );
-                            paint_nest(bounds, shown, window);
+                            paint_nest(bounds, shown, overlay, window);
                         },
                     )
                     .size_full(),

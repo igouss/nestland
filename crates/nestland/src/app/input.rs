@@ -4,7 +4,7 @@ use gpui::{
 };
 use nestland_host::input::{Input, Key, ModifierKey, Modifiers, Pressed, Scroll, ScrollSource};
 
-use super::Nest;
+use super::{CursorShape, Nest};
 use crate::bridge::ToHost;
 use crate::geometry::{self, DeviceSize};
 use crate::keyboard::{Held, KeyOut, Modifier, Out};
@@ -90,7 +90,10 @@ impl Nest {
         self.forward(outs, Some((window, cx)));
     }
 
-    pub(super) fn pointer_moved(&mut self, position: Point<Pixels>) {
+    pub(super) fn pointer_moved(&mut self, position: Point<Pixels>, cx: &mut Context<Nest>) {
+        if matches!(self.cursor, CursorShape::Drawn(_)) {
+            cx.notify();
+        }
         let Some(area) = self.area.get() else {
             return;
         };

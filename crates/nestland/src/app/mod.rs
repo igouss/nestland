@@ -11,7 +11,7 @@ use gpui::{AsyncApp, Bounds, Context, FocusHandle, Pixels, Subscription, WeakEnt
 use gpui_wgpu::{WgpuContextHandle, wgpu};
 use nestland_host::SessionConfig;
 use nestland_host::buffers::BufferId;
-use nestland_host::event::{Event, Frame};
+use nestland_host::event::{Cursor, Event, Frame};
 use nestland_host::geometry::OutputSize;
 use nestland_host::lifecycle::{EndReason as HostEnd, Exit, LifecycleEvent};
 
@@ -28,6 +28,18 @@ mod view;
 
 pub const CHROME: u32 = 0x2a_1f_3d;
 pub const TOOLBAR_HEIGHT: f32 = 36.0;
+
+struct NestCursor {
+    texture: Arc<wgpu::Texture>,
+    size: (u32, u32),
+    hotspot: (i32, i32),
+}
+
+enum CursorShape {
+    Platform,
+    Hidden,
+    Drawn(NestCursor),
+}
 
 struct Imported {
     texture: Arc<wgpu::Texture>,
@@ -60,6 +72,7 @@ pub struct Nest {
     entry_focus: FocusHandle,
     entry: String,
     pointer: Option<(f64, f64)>,
+    cursor: CursorShape,
     subscriptions: Vec<Subscription>,
 }
 
@@ -73,6 +86,7 @@ impl Nest {
             entry_focus: cx.focus_handle(),
             entry: String::new(),
             pointer: None,
+            cursor: CursorShape::Platform,
             subscriptions: Vec::new(),
             settings,
             gpu,
@@ -286,7 +300,10 @@ impl Nest {
                     self.imported.remove(&id);
                 }
             }
-            Event::Cursor(_) => {}
+            Event::Cursor(cursor) => {
+                self.cursor = self.cursor_shape(cursor);
+                cx.notify();
+            }
         }
     }
 
@@ -341,6 +358,24 @@ impl Nest {
 
     fn shown_size(&self) -> Option<(u32, u32)> {
         self.shown().map(|(_, imported): (BufferId, &Imported)| imported.size)
+    }
+
+    fn cursor_shape(&self, cursor: Cursor) -> CursorShape {
+        match cursor {
+            Cursor::Hidden => CursorShape::Hidden,
+            Cursor::Named(_) | Cursor::Image(_) => CursorShape::Platform,
+            Cursor::Buffer(buffer) => match gpu::import(self.gpu.device(), &buffer.dmabuf) {
+                Ok(texture) => CursorShape::Drawn(NestCursor {
+                    texture: Arc::new(texture),
+                    size: (buffer.dmabuf.width, buffer.dmabuf.height),
+                    hotspot: (buffer.hotspot_x, buffer.hotspot_y),
+                }),
+                Err(error) => {
+                    eprintln!("nestland: cannot import the nest's cursor: {error}");
+                    CursorShape::Platform
+                }
+            },
+        }
     }
 
     fn status_line(&self) -> String {
