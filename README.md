@@ -26,9 +26,16 @@ factor and shows the nested Hyprland's own cursor.
 ## Build and run
 
 ```sh
-cargo build --release -p nestland
-scripts/guarded-run target/release/nestland --exec foot
+cargo run --release -p nestland -- --exec foot
 ```
+
+`cargo run` starts the binary through `scripts/guarded-run` (the runner in
+`.cargo/config.toml`, which also sets `TMPDIR=/var/tmp`). To start a built
+binary directly, wrap it the same way: `scripts/guarded-run
+target/release/nestland --exec foot`. The nested session's scratch directory
+is created under `TMPDIR`, and the nested Hyprland's socket paths must fit
+107 bytes, so `TMPDIR` must be short (`/tmp` or `/var/tmp`; about 10
+characters at most).
 
 `scripts/guarded-run` hides the DRM nodes of every GPU except the one named
 by `NESTLAND_RENDER_NODE` (default `/dev/dri/renderD128`) before Vulkan can
